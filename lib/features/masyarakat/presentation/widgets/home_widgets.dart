@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/core/services/storage_service.dart';
@@ -24,11 +27,38 @@ class HomeHeader extends StatefulWidget {
 
 class _HomeHeaderState extends State<HomeHeader> {
   String _userName = 'Pengguna';
+  bool _isOnline = true;
+  Timer? _connectivityTimer;
 
   @override
   void initState() {
     super.initState();
     _loadUserName();
+    _checkConnectivity();
+    _connectivityTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _checkConnectivity(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _connectivityTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkConnectivity() async {
+    var online = false;
+    try {
+      final result = await InternetAddress.lookup('example.com')
+          .timeout(const Duration(seconds: 3));
+      online = result.isNotEmpty && result.first.rawAddress.isNotEmpty;
+    } catch (_) {
+      online = false;
+    }
+    if (mounted && online != _isOnline) {
+      setState(() => _isOnline = online);
+    }
   }
 
   Future<void> _loadUserName() async {
@@ -36,7 +66,8 @@ class _HomeHeaderState extends State<HomeHeader> {
     final user = await StorageService.getUser();
     if (mounted && user != null) {
       setState(() {
-        _userName = user['name'] as String? ??
+        _userName =
+            user['name'] as String? ??
             (user['email'] as String?)?.split('@')[0] ??
             'Pengguna';
       });
@@ -47,7 +78,8 @@ class _HomeHeaderState extends State<HomeHeader> {
       final syncedUser = await AuthService.syncUser();
       if (mounted && syncedUser != null) {
         setState(() {
-          _userName = syncedUser['name'] as String? ??
+          _userName =
+              syncedUser['name'] as String? ??
               (syncedUser['email'] as String?)?.split('@')[0] ??
               'Pengguna';
         });
@@ -68,8 +100,18 @@ class _HomeHeaderState extends State<HomeHeader> {
   String _getRealtimeDate() {
     final now = DateTime.now();
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
     ];
     return '${now.day} ${months[now.month - 1]} ${now.year}';
   }
@@ -121,8 +163,10 @@ class _HomeHeaderState extends State<HomeHeader> {
                         Container(
                           width: 8,
                           height: 8,
-                          decoration: const BoxDecoration(
-                            color: Colors.greenAccent,
+                          decoration: BoxDecoration(
+                            color: _isOnline
+                                ? Colors.greenAccent
+                                : Colors.redAccent,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -155,7 +199,11 @@ class _HomeHeaderState extends State<HomeHeader> {
                             color: Colors.white.withValues(alpha: 0.2),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.notifications_outlined, color: Colors.white, size: 24),
+                          child: const Icon(
+                            Icons.notifications_outlined,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                         ),
                         if (widget.notifCount > 0)
                           Positioned(
@@ -168,11 +216,17 @@ class _HomeHeaderState extends State<HomeHeader> {
                                 shape: BoxShape.circle,
                               ),
                               child: Text(
-                                widget.notifCount > 9 ? '9+' : '${widget.notifCount}',
-                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                widget.notifCount > 9
+                                    ? '9+'
+                                    : '${widget.notifCount}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
-                          )
+                          ),
                       ],
                     ),
                   ),
@@ -236,7 +290,6 @@ class FloatingSearchBar extends StatelessWidget {
               ),
             ),
           ),
-
         ],
       ),
     );
@@ -269,51 +322,54 @@ class KPICard extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-        decoration: BoxDecoration(
-          color: AppColors.cardSurface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: bgColor, shape: BoxShape.circle),
-              child: Icon(icon, color: iconColor, size: 24),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              count,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+          decoration: BoxDecoration(
+            color: AppColors.cardSurface,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.02),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w500,
+            ],
+          ),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: iconColor, size: 24),
               ),
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-            ),
-          ],
+              const SizedBox(height: 12),
+              Text(
+                count,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 // --- QUICK ACTION ITEM ---
@@ -375,7 +431,7 @@ class QuickActionItem extends StatelessWidget {
               fontWeight: isPrimary ? FontWeight.bold : FontWeight.w500,
               color: AppColors.textPrimary,
             ),
-          )
+          ),
         ],
       ),
     );
@@ -407,7 +463,9 @@ class RecentReportTile extends StatelessWidget {
     Color statusBgColor;
 
     final s = status.toLowerCase();
-    if (s.contains('proses') || s.contains('dikerjakan') || s.contains('ditugaskan')) {
+    if (s.contains('proses') ||
+        s.contains('dikerjakan') ||
+        s.contains('ditugaskan')) {
       statusColor = AppColors.statusProcessing;
       statusBgColor = AppColors.statusProcessingBg;
     } else if (s.contains('selesai') || s.contains('konfirmasi')) {
@@ -455,7 +513,10 @@ class RecentReportTile extends StatelessWidget {
                         height: 80,
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) =>
-                            const Icon(Icons.broken_image_rounded, color: Colors.grey),
+                            const Icon(
+                              Icons.broken_image_rounded,
+                              color: Colors.grey,
+                            ),
                       )
                     : const Icon(Icons.image_rounded, color: Colors.grey),
               ),
@@ -470,7 +531,10 @@ class RecentReportTile extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: statusBgColor,
                             borderRadius: BorderRadius.circular(8),
@@ -481,7 +545,10 @@ class RecentReportTile extends StatelessWidget {
                               Container(
                                 width: 6,
                                 height: 6,
-                                decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                                decoration: BoxDecoration(
+                                  color: statusColor,
+                                  shape: BoxShape.circle,
+                                ),
                               ),
                               const SizedBox(width: 4),
                               Flexible(
@@ -524,7 +591,11 @@ class RecentReportTile extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.location_on_outlined, size: 14, color: AppColors.textSecondary),
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 14,
+                        color: AppColors.textSecondary,
+                      ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
@@ -550,7 +621,11 @@ class RecentReportTile extends StatelessWidget {
                     ),
                     child: FractionallySizedBox(
                       alignment: Alignment.centerLeft,
-                      widthFactor: s.contains('selesai') ? 1.0 : (s.contains('dikerjakan') || s.contains('proses') ? 0.6 : 0.2),
+                      widthFactor: s.contains('selesai')
+                          ? 1.0
+                          : (s.contains('dikerjakan') || s.contains('proses')
+                                ? 0.6
+                                : 0.2),
                       child: Container(
                         decoration: BoxDecoration(
                           color: statusColor,
@@ -561,7 +636,7 @@ class RecentReportTile extends StatelessWidget {
                   ),
                 ],
               ),
-            )
+            ),
           ],
         ),
       ),
@@ -588,11 +663,13 @@ class NearbyReportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color statusColor = status.toLowerCase().contains('proses') || status.toLowerCase().contains('dikerjakan')
+    Color statusColor =
+        status.toLowerCase().contains('proses') ||
+            status.toLowerCase().contains('dikerjakan')
         ? AppColors.statusProcessing
         : status.toLowerCase().contains('selesai')
-            ? AppColors.statusCompleted
-            : AppColors.statusPending;
+        ? AppColors.statusCompleted
+        : AppColors.statusPending;
 
     return GestureDetector(
       onTap: onTap,
@@ -624,14 +701,21 @@ class NearbyReportCard extends StatelessWidget {
                     height: 100,
                     width: double.infinity,
                     child: imageUrl != null && imageUrl!.isNotEmpty
-                        ? Image.network(imageUrl!, fit: BoxFit.cover,
+                        ? Image.network(
+                            imageUrl!,
+                            fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => Container(
                               color: Colors.grey.shade300,
-                              child: const Center(child: Icon(Icons.image, color: Colors.white54)),
-                            ))
+                              child: const Center(
+                                child: Icon(Icons.image, color: Colors.white54),
+                              ),
+                            ),
+                          )
                         : Container(
                             color: Colors.grey.shade300,
-                            child: const Center(child: Icon(Icons.image, color: Colors.white54)),
+                            child: const Center(
+                              child: Icon(Icons.image, color: Colors.white54),
+                            ),
                           ),
                   ),
                 ),
@@ -639,14 +723,21 @@ class NearbyReportCard extends StatelessWidget {
                   top: 8,
                   right: 8,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.6),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       distance,
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -754,14 +845,11 @@ class ContributionBanner extends StatelessWidget {
                 ),
                 const Text(
                   'Selesai',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                  ),
+                  style: TextStyle(color: Colors.white, fontSize: 10),
                 ),
               ],
             ),
-          )
+          ),
         ],
       ),
     );

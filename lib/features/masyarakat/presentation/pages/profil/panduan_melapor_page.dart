@@ -3,63 +3,63 @@ import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/features/masyarakat/presentation/widgets/info_highlight_card.dart';
 
 /// Halaman panduan langkah demi langkah untuk membuat laporan kerusakan
-/// infrastruktur melalui aplikasi.
+/// infrastruktur melalui aplikasi JEKI.
 ///
-/// Konten disusun mengikuti alur nyata di aplikasi: pilih kategori, ambil foto,
-/// tandai lokasi, tentukan prioritas, lalu kirim dan pantau statusnya.
+/// Tampilan bersih, konsisten, dan rapi mengikuti standar Pengaturan Notifikasi.
 class PanduanMelaporPage extends StatelessWidget {
   const PanduanMelaporPage({super.key});
 
   static const List<_PanduanStep> _steps = [
     _PanduanStep(
-      icon: Icons.add_location_alt_outlined,
-      title: 'Mulai Laporan Baru',
+      icon: Icons.person_outline,
+      title: 'Lengkapi Informasi Pribadi di Edit Profil',
       description:
-          'Buka halaman utama lalu tekan tombol buat laporan. Pastikan Anda sudah masuk '
-          'dengan akun masyarakat agar laporan tercatat atas nama Anda.',
+          'Sebelum membuat laporan pertama, pastikan informasi pribadi Anda di menu '
+          'Edit Profil (nama lengkap, nomor HP, alamat, jenis kelamin, dan tanggal lahir) sudah terisi lengkap.',
     ),
     _PanduanStep(
       icon: Icons.category_outlined,
       title: 'Pilih Kategori Kerusakan',
       description:
-          'Tentukan kategori yang paling sesuai: jalan berlubang, jembatan rusak, '
-          'saluran drainase, penerangan jalan, trotoar, atau tebing dan tanggul longsor.',
-    ),
-    _PanduanStep(
-      icon: Icons.photo_camera_outlined,
-      title: 'Ambil Foto Kondisi',
-      description:
-          'Foto kondisi kerusakan secara jelas dari beberapa sudut bila memungkinkan. '
-          'Foto yang terang dan dekat dengan objek mempercepat verifikasi petugas.',
+          'Buka menu Buat Laporan lalu pilih kategori kerusakan yang sesuai: '
+          'Jalan Berlubang atau Rusak, atau Jembatan Rusak atau Retak.',
     ),
     _PanduanStep(
       icon: Icons.map_outlined,
-      title: 'Tandai Lokasi',
+      title: 'Tentukan Lokasi Kerusakan',
       description:
-          'Aktifkan GPS lalu geser peta agar pin tepat pada titik kerusakan. '
-          'Sertakan patokan seperti nama jalan atau bangunan terdekat pada kolom alamat.',
+          'Pilih Kecamatan di Kabupaten Jember, tentukan titik lokasi melalui GPS '
+          'atau peta, lalu isi alamat jalan serta patokan sekitar.',
     ),
     _PanduanStep(
-      icon: Icons.edit_note_outlined,
-      title: 'Tulis Judul & Deskripsi',
+      icon: Icons.photo_camera_outlined,
+      title: 'Ambil Foto Bukti & Tulis Deskripsi',
       description:
-          'Tulis judul singkat dan deskripsi yang menjelaskan ukuran, dampak, dan '
-          'sejak kapan kerusakan terjadi. Hindari kata-kata yang menyinggung pihak lain.',
+          'Ambil minimal 3 foto (maksimal 5 foto) langsung menggunakan kamera aplikasi '
+          '(tanpa galeri) — sistem otomatis membubuhkan watermark GPS dan waktu WIB. '
+          'Lalu tulis deskripsi tingkat kerusakan secara jelas.',
     ),
     _PanduanStep(
-      icon: Icons.send_outlined,
-      title: 'Kirim & Pantau Status',
+      icon: Icons.fact_check_outlined,
+      title: 'Periksa Kembali & Kirim Laporan',
       description:
-          'Setelah laporan dikirim, pantau perkembangan pada menu Riwayat Laporan. '
-          'Anda akan menerima notifikasi setiap kali status laporan berubah.',
+          'Tinjau ringkasan kategori, lokasi, foto bukti, dan deskripsi pada tahap '
+          'konfirmasi. Centang persetujuan lalu kirim laporan Anda.',
+    ),
+    _PanduanStep(
+      icon: Icons.notifications_active_outlined,
+      title: 'Pantau Status di Laporan Saya',
+      description:
+          'Setelah terkirim, pantau perkembangan penanganan laporan di menu '
+          'Laporan Saya. Anda juga akan menerima notifikasi saat status diperbarui.',
     ),
   ];
 
   static const List<String> _tips = [
-    'Pastikan lokasi laporan berada di wilayah layanan yang didukung.',
-    'Satu laporan untuk satu titik kerusakan agar penanganan lebih tepat.',
-    'Gunakan foto asli, bukan tangkapan layar atau foto dari internet.',
-    'Jangan mengirim data pribadi orang lain tanpa izin.',
+    'Pastikan lokasi kerusakan berada di wilayah Kabupaten Jember.',
+    'Foto wajib diambil langsung dari kamera (minimal 3 foto, maksimal 5 foto) dengan pencahayaan yang jelas.',
+    'Buat satu laporan untuk satu titik kerusakan agar tim pelaksana lebih mudah menindaklanjuti.',
+    'Jika koneksi internet terputus saat mengirim, laporan tetap dapat disimpan sebagai antrean sinkronisasi.',
   ];
 
   @override
@@ -76,63 +76,49 @@ class PanduanMelaporPage extends StatelessWidget {
         elevation: 0,
       ),
       body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildHero(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Langkah Melapor',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ..._steps.asMap().entries.map(
-                    (entry) => _buildStep(entry.key + 1, entry.value),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Tips Agar Laporan Cepat Ditindaklanjuti',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildTipsCard(),
-                ],
-              ),
-            ),
+            _buildHeaderCard(),
+            const SizedBox(height: 24),
+            _sectionTitle('Langkah-Langkah Melapor'),
+            const SizedBox(height: 12),
+            ..._steps.asMap().entries.map(
+                  (entry) => _buildStepItem(entry.key + 1, entry.value),
+                ),
+            const SizedBox(height: 16),
+            _sectionTitle('Tips & Catatan Penting'),
+            const SizedBox(height: 12),
+            _buildTipsCard(),
+            const SizedBox(height: 20),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHero() {
+  Widget _buildHeaderCard() {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-      decoration: const BoxDecoration(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
         gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(16),
+              color: Colors.white.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(
               Icons.menu_book_rounded,
@@ -140,23 +126,29 @@ class PanduanMelaporPage extends StatelessWidget {
               size: 26,
             ),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Laporkan Kerusakan Infrastruktur\ndalam 6 Langkah',
-            style: TextStyle(
-              fontSize: 20,
-              height: 1.35,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Panduan singkat agar laporan Anda mudah diverifikasi dan segera ditangani petugas lapangan.',
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: Colors.white.withValues(alpha: 0.85),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Alur Pengaduan JEKI',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Ikuti panduan berikut agar laporan kerusakan jalan atau jembatan Anda valid dan cepat diproses.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -164,9 +156,23 @@ class PanduanMelaporPage extends StatelessWidget {
     );
   }
 
-  Widget _buildStep(int number, _PanduanStep step) {
+  Widget _sectionTitle(String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStepItem(int number, _PanduanStep step) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -175,8 +181,8 @@ class PanduanMelaporPage extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
@@ -184,19 +190,20 @@ class PanduanMelaporPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
+              width: 32,
+              height: 32,
               decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
-                borderRadius: BorderRadius.circular(12),
+                color: AppColors.accentPink,
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Text(
-                number.toString(),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+              child: Center(
+                child: Text(
+                  number.toString(),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
             ),
@@ -213,7 +220,7 @@ class PanduanMelaporPage extends StatelessWidget {
                         child: Text(
                           step.title,
                           style: const TextStyle(
-                            fontSize: 14,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.bold,
                             color: AppColors.textPrimary,
                           ),
@@ -225,8 +232,8 @@ class PanduanMelaporPage extends StatelessWidget {
                   Text(
                     step.description,
                     style: const TextStyle(
-                      fontSize: 12.5,
-                      height: 1.55,
+                      fontSize: 12,
+                      height: 1.5,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -240,9 +247,9 @@ class PanduanMelaporPage extends StatelessWidget {
   }
 
   Widget _buildTipsCard() {
-    return InfoHighlightCard(
-      icon: Icons.menu_book_outlined,
-      title: 'Catatan Penting',
+    return const InfoHighlightCard(
+      icon: Icons.lightbulb_outline,
+      title: 'Tips Agar Laporan Cepat Ditindaklanjuti',
       lines: _tips,
     );
   }

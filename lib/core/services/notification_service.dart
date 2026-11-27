@@ -1,7 +1,12 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:infrast/core/constants/api_constants.dart';
+import 'package:infrast/core/services/api_client.dart';
 import 'package:infrast/core/services/firebase_bootstrap.dart';
+import 'package:infrast/core/services/notification_settings_service.dart';
+import 'package:infrast/core/services/storage_service.dart';
 import 'package:infrast/routes/app_routes.dart';
 
 /// Service untuk menangani Notifikasi Push menggunakan Firebase Cloud Messaging (FCM).
@@ -36,6 +41,49 @@ class NotificationService {
     playSound: true,
   );
 
+  static String _channelIdFor({required bool sound, required bool vibration}) {
+    if (sound && vibration) return 'jeki_notif_sv';
+    if (sound && !vibration) return 'jeki_notif_s';
+    if (!sound && vibration) return 'jeki_notif_v';
+    return 'jeki_notif_silent';
+  }
+
+  static List<AndroidNotificationChannel> get _preferenceChannels => [
+    _channel,
+    const AndroidNotificationChannel(
+      'jeki_notif_sv',
+      'Notifikasi JEKI (Suara & Getar)',
+      description: androidChannelDescription,
+      importance: Importance.max,
+      playSound: true,
+      enableVibration: true,
+    ),
+    const AndroidNotificationChannel(
+      'jeki_notif_s',
+      'Notifikasi JEKI (Suara)',
+      description: androidChannelDescription,
+      importance: Importance.max,
+      playSound: true,
+      enableVibration: false,
+    ),
+    const AndroidNotificationChannel(
+      'jeki_notif_v',
+      'Notifikasi JEKI (Getar)',
+      description: androidChannelDescription,
+      importance: Importance.max,
+      playSound: false,
+      enableVibration: true,
+    ),
+    const AndroidNotificationChannel(
+      'jeki_notif_silent',
+      'Notifikasi JEKI (Hening)',
+      description: androidChannelDescription,
+      importance: Importance.high,
+      playSound: false,
+      enableVibration: false,
+    ),
+  ];
+
   /// Inisialisasi Firebase, channel Android, dan setup listener notifikasi.
   static Future<void> initialize() async {
     try {
@@ -64,6 +112,7 @@ class NotificationService {
       // Listener tetap dipasang walau izin belum diberikan: bila pengguna
       // mengizinkan belakangan (halaman Pengaturan), push langsung tertangani.
       _setupListeners();
+      syncPreferencesWithBackend();
     } catch (e) {
       debugPrint('Firebase Initialization Error: $e');
     }
@@ -90,17 +139,24 @@ class NotificationService {
           }
         },
       );
-      await _local
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
-          ?.createNotificationChannel(_channel);
+      final androidImpl = _local.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (androidImpl != null) {
+        for (final ch in _preferenceChannels) {
+          await androidImpl.createNotificationChannel(ch);
+        }
+      }
     } catch (e) {
       debugPrint('Gagal menyiapkan channel notifikasi lokal: $e');
     }
   }
 
   /// Tampilkan notifikasi sebagai heads-up banner di Android saat app aktif.
-  static Future<void> _showForegroundNotification(RemoteMessage message) async {
+  static Future<void> _showForegroundNotification(
+    RemoteMessage message, {
+    bool sound = true,
+    bool vibration = true,
+  }) async {
     final title = message.notification?.title ??
         message.data['title']?.toString() ??
         'Notifikasi JEKI';
@@ -108,6 +164,7 @@ class NotificationService {
         message.data['body']?.toString() ??
         '';
     final laporanId = message.data['laporan_id']?.toString();
+    final channelId = _channelIdFor(sound: sound, vibration: vibration);
 
     try {
       await _local.show(
@@ -116,11 +173,13 @@ class NotificationService {
         body,
         NotificationDetails(
           android: AndroidNotificationDetails(
-            androidChannelId,
+            channelId,
             androidChannelName,
             channelDescription: androidChannelDescription,
             importance: Importance.max,
             priority: Priority.high,
+            playSound: sound,
+            enableVibration: vibration,
             icon: '@mipmap/ic_launcher',
             styleInformation: BigTextStyleInformation(body),
           ),
@@ -138,17 +197,47 @@ class NotificationService {
       GlobalKey<ScaffoldMessengerState>();
 
   static void _setupListeners() {
-      // Foreground Messages — push tidak dirender OS saat app aktif, jadi
-      // banner heads-up ditampilkan lewat notification channel yang sama
-      // dengan channel backend agar suara & prioritas konsisten.
-      FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
-        debugPrint('Foreground Message: ${message.notification?.title}');
+    // Foreground Messages — push tidak dirender OS saat app aktif, jadi
+    // banner heads-up ditampilkan lewat notification channel sesuai preferensi
+    // pengguna (aktif/nonaktif, bunyi, getar, serta filter jenis notifikasi).
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+      debugPrint('Foreground Message: ${message.notification?.title}');
 
-        final title = message.notification?.title ?? message.data['title'];
-        final body = message.notification?.body ?? message.data['body'];
-        if (title == null && body == null) return;
+      final title = message.notification?.title ?? message.data['title'];
+      final body = message.notification?.body ?? message.data['body'];
+      if (title == null && body == null) return;
 
-        await _showForegroundNotification(message);
+      final prefs = await NotificationSettingsService.getAll();
+      final enabled = prefs[NotificationSettingsService.keyEnabled] ?? true;
+      final sound = prefs[NotificationSettingsService.keySound] ?? true;
+      final vibration = prefs[NotificationSettingsService.keyVibration] ?? true;
+      final allowLaporan =
+          prefs[NotificationSettingsService.keyLaporanUpdate] ?? true;
+      final allowPengumuman =
+          prefs[NotificationSettingsService.keyPengumuman] ?? true;
+
+      final type =
+          (message.data['type'] ?? message.data['kategori'] ?? '')
+              .toString()
+              .toLowerCase();
+      final isSecurity = type == 'security' || type == 'keamanan';
+
+      // Notifikasi keamanan tetap tampil walau notifikasi dimatikan.
+      if (!enabled && !isSecurity) return;
+      if (!isSecurity) {
+        final isPengumuman =
+            type == 'pengumuman' || type == 'announcement' || type == 'info';
+        final isLaporan =
+            message.data.containsKey('laporan_id') || type.contains('laporan');
+        if (isPengumuman && !allowPengumuman) return;
+        if (isLaporan && !allowLaporan) return;
+      }
+
+      await _showForegroundNotification(
+        message,
+        sound: sound,
+        vibration: vibration,
+      );
 
         // Snackbar tetap dipakai sebagai umpan balik in-app (mis. saat izin
         // notifikasi belum diberikan sehingga banner tidak muncul).
@@ -270,5 +359,53 @@ class NotificationService {
 
   static Future<void> subscribeToTopic(String topic) async {
     await _fcm.subscribeToTopic(topic);
+  }
+
+  /// Terapkan preferensi notifikasi ke FCM (token backend & subscription topic).
+  /// Dipanggil saat inisialisasi maupun saat pengguna mengubah sakelar di halaman
+  /// Pengaturan Notifikasi.
+  static Future<void> syncPreferencesWithBackend() async {
+    try {
+      final prefs = await NotificationSettingsService.getAll();
+      final enabled = prefs[NotificationSettingsService.keyEnabled] ?? true;
+      final allowLaporan =
+          prefs[NotificationSettingsService.keyLaporanUpdate] ?? true;
+      final allowPengumuman =
+          prefs[NotificationSettingsService.keyPengumuman] ?? true;
+
+      if (_ready) {
+        if (enabled && allowPengumuman) {
+          await _fcm.subscribeToTopic('pengumuman').catchError((_) {});
+        } else {
+          await _fcm.unsubscribeFromTopic('pengumuman').catchError((_) {});
+        }
+        if (enabled && allowLaporan) {
+          await _fcm.subscribeToTopic('laporan_update').catchError((_) {});
+        } else {
+          await _fcm.unsubscribeFromTopic('laporan_update').catchError((_) {});
+        }
+      }
+
+      final hasToken = await StorageService.hasToken();
+      if (!hasToken) return;
+
+      if (enabled) {
+        if (!_ready) return;
+        final token = await getToken();
+        if (token != null && token.isNotEmpty) {
+          final platform = kIsWeb
+              ? 'web'
+              : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
+          await ApiClient.post(
+            ApiConstants.updateFcmToken,
+            body: {'fcm_token': token, 'platform': platform},
+          );
+        }
+      } else {
+        await ApiClient.delete(ApiConstants.deleteFcmToken);
+      }
+    } catch (e) {
+      debugPrint('Gagal menyinkronkan preferensi notifikasi: $e');
+    }
   }
 }

@@ -208,9 +208,8 @@ class _TugasListScreenState extends State<TugasListScreen>
   }
 
   Widget _buildConnectionStatus() {
-    const isConnected = true; 
-    final color = isConnected ? AppColors.success : AppColors.error;
-    
+    const color = AppColors.success;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -223,11 +222,11 @@ class _TugasListScreenState extends State<TugasListScreen>
           Container(
             width: 8,
             height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            decoration: const BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
-          Text(
-            isConnected ? 'Terhubung' : 'Tidak terhubung',
+          const Text(
+            'Terhubung',
             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
           ),
         ],

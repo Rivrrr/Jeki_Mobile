@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:infrast/core/constants/app_colors.dart';
@@ -37,7 +38,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    LaporanService.syncPendingReports();
+    LaporanService.syncPendingReports().then((_) {
+      if (mounted) _loadReports();
+    });
     _loadUser();
     _loadUserLocation();
     _loadReports();
@@ -47,14 +50,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final local = await StorageService.getUser();
     if (mounted && local != null) {
       setState(() {
-        _userName = local['name'] as String? ?? (local['email'] as String?)?.split('@')[0];
+        _userName =
+            local['name'] as String? ??
+            (local['email'] as String?)?.split('@')[0];
       });
     }
     try {
       final synced = await AuthService.syncUser();
       if (mounted && synced != null) {
         setState(() {
-          _userName = synced['name'] as String? ?? (synced['email'] as String?)?.split('@')[0];
+          _userName =
+              synced['name'] as String? ??
+              (synced['email'] as String?)?.split('@')[0];
         });
       }
     } catch (_) {}
@@ -63,9 +70,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadUserLocation() async {
     try {
       final perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) return;
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        return;
+      }
       final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.low),
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.low,
+        ),
       );
       if (mounted) {
         setState(() {
@@ -93,7 +105,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Laporan milik saya
     if (results[0]['success'] == true) {
-      final rawMy = results[0]['data'] is Map && (results[0]['data'] as Map).containsKey('data')
+      final rawMy =
+          results[0]['data'] is Map &&
+              (results[0]['data'] as Map).containsKey('data')
           ? results[0]['data']['data']
           : results[0]['data'];
       final list = (rawMy is List)
@@ -111,7 +125,12 @@ class _HomeScreenState extends State<HomeScreen> {
             _notifCount = count;
           } else if (count is num) {
             _notifCount = count.toInt();
+          } else {
+            // Tidak ada info unread -> jangan biarkan badge angka lama nempel.
+            _notifCount = 0;
           }
+        } else {
+          _notifCount = 0;
         }
         _loadingReports = false;
       });
@@ -121,7 +140,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Laporan di sekitar (semua laporan berkoordinat)
     if (results[1]['success'] == true) {
-      final rawAll = results[1]['data'] is Map && (results[1]['data'] as Map).containsKey('data')
+      final rawAll =
+          results[1]['data'] is Map &&
+              (results[1]['data'] as Map).containsKey('data')
           ? results[1]['data']['data']
           : results[1]['data'];
       final allLaporan = (rawAll is List)
@@ -139,17 +160,22 @@ class _HomeScreenState extends State<HomeScreen> {
   void _filterNearby() {
     if (_userLat == null || _userLng == null || _nearbyReports.isEmpty) return;
 
-    final withDist = _nearbyReports
-        .where((l) => l['latitude'] != null && l['longitude'] != null)
-        .map((l) {
-          final lat = _parseDouble(l['latitude']) ?? 0.0;
-          final lng = _parseDouble(l['longitude']) ?? 0.0;
-          final dist = _haversineKm(_userLat!, _userLng!, lat, lng);
-          return {...l, '_distance_km': dist};
-        })
-        .where((l) => (l['_distance_km'] as double) <= 5.0)
-        .toList()
-      ..sort((a, b) => (a['_distance_km'] as double).compareTo(b['_distance_km'] as double));
+    final withDist =
+        _nearbyReports
+            .where((l) => l['latitude'] != null && l['longitude'] != null)
+            .map((l) {
+              final lat = _parseDouble(l['latitude']) ?? 0.0;
+              final lng = _parseDouble(l['longitude']) ?? 0.0;
+              final dist = _haversineKm(_userLat!, _userLng!, lat, lng);
+              return {...l, '_distance_km': dist};
+            })
+            .where((l) => (l['_distance_km'] as double) <= 5.0)
+            .toList()
+          ..sort(
+            (a, b) => (a['_distance_km'] as double).compareTo(
+              b['_distance_km'] as double,
+            ),
+          );
 
     if (mounted) {
       setState(() {
@@ -162,9 +188,12 @@ class _HomeScreenState extends State<HomeScreen> {
     const r = 6371.0;
     final dLat = _deg2rad(lat2 - lat1);
     final dLng = _deg2rad(lng2 - lng1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(_deg2rad(lat1)) * math.cos(_deg2rad(lat2)) *
-        math.sin(dLng / 2) * math.sin(dLng / 2);
+    final a =
+        math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(_deg2rad(lat1)) *
+            math.cos(_deg2rad(lat2)) *
+            math.sin(dLng / 2) *
+            math.sin(dLng / 2);
     return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
   }
 
@@ -193,7 +222,11 @@ class _HomeScreenState extends State<HomeScreen> {
       widget.onSwitchTab!(3);
     } else {
       Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => MyLaporanPage(initialStatus: status)))
+          .push(
+            MaterialPageRoute(
+              builder: (_) => MyLaporanPage(initialStatus: status),
+            ),
+          )
           .then((_) => _loadReports());
     }
   }
@@ -202,7 +235,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (widget.onSwitchTab != null) {
       widget.onSwitchTab!(1);
     } else {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PetaPage()));
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const PetaPage()));
     }
   }
 
@@ -213,12 +247,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openProfil() {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilPage()));
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const ProfilPage()));
   }
 
   void _openDetail(int id) {
     Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => LaporanDetailPage(laporanId: id)))
+        .push(
+          MaterialPageRoute(builder: (_) => LaporanDetailPage(laporanId: id)),
+        )
         .then((_) => _loadReports());
   }
 
@@ -243,7 +280,20 @@ class _HomeScreenState extends State<HomeScreen> {
     if (iso == null || iso.isEmpty) return '-';
     try {
       final dt = DateTime.parse(iso).toLocal();
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'Mei',
+        'Jun',
+        'Jul',
+        'Agu',
+        'Sep',
+        'Okt',
+        'Nov',
+        'Des',
+      ];
       return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
     } catch (_) {
       return iso.split('T').first;
@@ -294,33 +344,33 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: QuickActionItem(
                           icon: Icons.camera_alt_rounded,
                           label: 'Lapor\nSekarang',
-                        isPrimary: true,
-                        onTap: _openCreateLaporan,
-                      ),
+                          isPrimary: true,
+                          onTap: _openCreateLaporan,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: QuickActionItem(
                           icon: Icons.assignment_outlined,
-                        label: 'Laporan\nSaya',
-                        onTap: () => _openMyLaporan('semua'),
-                      ),
+                          label: 'Laporan\nSaya',
+                          onTap: () => _openMyLaporan('semua'),
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: QuickActionItem(
                           icon: Icons.map_outlined,
-                        label: 'Peta\nLokasi',
-                        onTap: _openPeta,
-                      ),
+                          label: 'Peta\nLokasi',
+                          onTap: _openPeta,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: QuickActionItem(
                           icon: Icons.notifications_outlined,
-                        label: 'Update\nLaporan',
-                        onTap: _openNotifikasi,
-                      ),
+                          label: 'Update\nLaporan',
+                          onTap: _openNotifikasi,
+                        ),
                       ),
                     ],
                   ),
@@ -342,11 +392,20 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Text(
                                   'Laporan Terbaru Saya',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                              ),
-                              SizedBox(height: 4),
-                              Text('Update real-time',
-                                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Update real-time',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -358,8 +417,14 @@ class _HomeScreenState extends State<HomeScreen> {
                               minimumSize: const Size(0, 0),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            child: const Text('Lihat Semua >',
-                                style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 12)),
+                            child: const Text(
+                              'Lihat Semua >',
+                              style: TextStyle(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -368,7 +433,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         const Center(
                           child: Padding(
                             padding: EdgeInsets.all(24),
-                            child: CircularProgressIndicator(color: AppColors.primary),
+                            child: CircularProgressIndicator(
+                              color: AppColors.primary,
+                            ),
                           ),
                         )
                       else if (_myReports.isEmpty)
@@ -385,27 +452,47 @@ class _HomeScreenState extends State<HomeScreen> {
                               Container(
                                 width: 56,
                                 height: 56,
-                                decoration: const BoxDecoration(color: AppColors.accentPink, shape: BoxShape.circle),
-                                child: const Icon(Icons.note_add_outlined, color: AppColors.primary, size: 28),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.accentPink,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.note_add_outlined,
+                                  color: AppColors.primary,
+                                  size: 28,
+                                ),
                               ),
                               const SizedBox(height: 12),
-                              const Text('Belum Ada Laporan',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                              const Text(
+                                'Belum Ada Laporan',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
                               const SizedBox(height: 4),
                               const Text(
                                 'Laporkan fasilitas umum atau jalan rusak di sekitar Anda untuk ditangani segera.',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                               const SizedBox(height: 16),
                               ElevatedButton.icon(
                                 onPressed: _openCreateLaporan,
-                                icon: const Icon(Icons.add_a_photo_rounded, size: 16),
+                                icon: const Icon(
+                                  Icons.add_a_photo_rounded,
+                                  size: 16,
+                                ),
                                 label: const Text('Buat Laporan Sekarang'),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppColors.primary,
                                   foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                 ),
                               ),
                             ],
@@ -416,7 +503,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           final String? imgUrl = _extractPhotoUrl(r['foto']);
                           return RecentReportTile(
                             title: r['judul'] ?? 'Laporan Tanpa Judul',
-                            location: r['lokasi'] ?? r['kecamatan']?['nama'] ?? 'Kab. Jember',
+                            location:
+                                r['lokasi'] ??
+                                r['kecamatan']?['nama'] ??
+                                'Kab. Jember',
                             date: _formatDate(r['created_at'] as String?),
                             status: r['status_label'] ?? r['status'] ?? 'Baru',
                             imageUrl: imgUrl,
@@ -443,12 +533,23 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('Laporan di Sekitar',
-                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                                  const Text(
+                                    'Laporan di Sekitar',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    _userLat != null ? 'Radius 5 km dari lokasi Anda' : 'Aktifkan GPS untuk filter lokasi',
-                                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                    _userLat != null
+                                        ? 'Radius 5 km dari lokasi Anda'
+                                        : 'Aktifkan GPS untuk filter lokasi',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -463,8 +564,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 minimumSize: const Size(0, 0),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
-                              child: const Text('Lihat Peta >',
-                                  style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 12)),
+                              child: const Text(
+                                'Lihat Peta >',
+                                style: TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -477,25 +584,36 @@ class _HomeScreenState extends State<HomeScreen> {
                                 scrollDirection: Axis.horizontal,
                                 children: [
                                   Container(
-                                    width: MediaQuery.of(context).size.width - 48,
+                                    width:
+                                        MediaQuery.of(context).size.width - 48,
                                     margin: const EdgeInsets.only(right: 16),
                                     decoration: BoxDecoration(
                                       color: Colors.white,
                                       borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(color: AppColors.border),
+                                      border: Border.all(
+                                        color: AppColors.border,
+                                      ),
                                     ),
                                     child: Center(
                                       child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
-                                          Icon(Icons.location_searching_rounded, color: AppColors.textMuted, size: 32),
+                                          Icon(
+                                            Icons.location_searching_rounded,
+                                            color: AppColors.textMuted,
+                                            size: 32,
+                                          ),
                                           const SizedBox(height: 8),
                                           Text(
                                             _userLat == null
                                                 ? 'Izinkan akses lokasi untuk\nmelihat laporan di sekitar Anda'
                                                 : 'Tidak ada laporan dalam\nradius 5 km dari lokasi Anda',
                                             textAlign: TextAlign.center,
-                                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textSecondary,
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -512,8 +630,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                   final distKm = l['_distance_km'] as double?;
                                   return NearbyReportCard(
                                     title: l['judul'] ?? '-',
-                                    distance: distKm != null ? _formatDistance(distKm) : '-',
-                                    status: l['status_label'] ?? l['status'] ?? 'Baru',
+                                    distance: distKm != null
+                                        ? _formatDistance(distKm)
+                                        : '-',
+                                    status:
+                                        l['status_label'] ??
+                                        l['status'] ??
+                                        'Baru',
                                     imageUrl: imgUrl,
                                     onTap: () => _openDetail(l['id'] as int),
                                   );
@@ -544,6 +667,3 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
-
-
-

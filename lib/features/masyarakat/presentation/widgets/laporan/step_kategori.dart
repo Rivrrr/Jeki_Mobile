@@ -93,7 +93,7 @@ class _StepKategoriState extends State<StepKategori> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Pilih jenis kerusakan infrastruktur yang ingin Anda laporkan',
+            'Pilih kategori kerusakan.',
             style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 20),

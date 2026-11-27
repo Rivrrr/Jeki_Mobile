@@ -21,6 +21,7 @@ class ApiConstants {
   static String? _cachedWorkingUrl;
   static Completer<String>? _ongoingDiscovery;
   static ApiRuntime? _runtimeCache;
+  static DateTime? _lastResetTime;
 
   /// Override eksplisit lewat `--dart-define=API_BASE_URL=...`.
   /// Nilai ini menang atas `.env`.
@@ -404,7 +405,16 @@ class ApiConstants {
     getActiveBaseUrl().ignore();
   }
 
-  static void resetCache() {
+  /// Reset cache hanya jika sudah lebih dari 30 detik sejak reset terakhir.
+  /// Ini mencegah "storm" re-discovery saat banyak request gagal bersamaan.
+  static void resetCache({bool force = false}) {
+    final now = DateTime.now();
+    if (!force &&
+        _lastResetTime != null &&
+        now.difference(_lastResetTime!).inSeconds < 30) {
+      return; // Terlalu cepat — abaikan reset ini
+    }
+    _lastResetTime = now;
     _cachedWorkingUrl = null;
   }
 
@@ -420,6 +430,32 @@ class ApiConstants {
 
   static String get baseUrl => _cachedWorkingUrl ?? defaultBaseUrl;
 
+  /// Base URL server tanpa akhiran `/api` (untuk mengakses `/media/...`).
+  static String get serverBaseUrl {
+    final raw = baseUrl;
+    return raw.endsWith('/api') ? raw.substring(0, raw.length - 4) : raw;
+  }
+
+  /// Normalisasi URL atau path media (`/media/...`) agar selalu memakai
+  /// host server yang sedang aktif, termasuk bila data cache masih memakai IP lama.
+  static String? resolveMediaUrl(String? rawUrlOrPath) {
+    if (rawUrlOrPath == null) return null;
+    final trimmed = rawUrlOrPath.trim();
+    if (trimmed.isEmpty) return null;
+
+    final server = serverBaseUrl;
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      final idx = trimmed.indexOf('/media/');
+      if (idx != -1) {
+        return '$server${trimmed.substring(idx)}';
+      }
+      return trimmed;
+    }
+
+    final clean = trimmed.startsWith('/') ? trimmed.substring(1) : trimmed;
+    return clean.startsWith('media/') ? '$server/$clean' : '$server/media/$clean';
+  }
+
   static String endpoint(String path, [String? base]) {
     final root = base ?? baseUrl;
     final cleanRoot = root.endsWith('/')
@@ -432,11 +468,37 @@ class ApiConstants {
   static String get health => endpoint('/health');
   static String get login => endpoint('/login');
   static String get register => endpoint('/register');
+
+  /// Minta kode OTP WhatsApp untuk verifikasi nomor HP.
+  /// Body: `{ no_hp, purpose }` — `purpose`: `register` | `login`.
+  static String get otpRequest => endpoint('/otp/request');
+
+  /// Verifikasi kode OTP, balas `verification_token` sekali pakai.
+  static String get otpVerify => endpoint('/otp/verify');
+
+  /// Minta kode OTP verifikasi email (registrasi tahap awal, cukup email).
+  /// Body: `{ email, purpose }` — `purpose`: `register`.
+  static String get emailOtpRequest => endpoint('/email/otp/request');
+
+  /// Verifikasi kode OTP email, balas `verification_token` sekali pakai.
+  static String get emailOtpVerify => endpoint('/email/otp/verify');
+
+  /// Status kelengkapan profil masyarakat (gate sebelum membuat laporan).
+  static String get profileStatus => endpoint('/user/profile-status');
+
+  static String get googleLogin => endpoint('/auth/google');
+
+  /// Langkah kedua SSO Google: tukar kode OTP email dengan token akses.
+  static String get googleVerifyEmail =>
+      endpoint('/auth/google/verify-email');
   static String get logout => endpoint('/logout');
   static String get me => endpoint('/user');
   static String get changePassword => endpoint('/change-password');
+  static String get setInitialPassword => endpoint('/set-initial-password');
   static String get uploadFotoProfil => endpoint('/user/foto-profil');
+  static String get updateFcmToken => endpoint('/user/update-fcm-token');
+  static String get deleteFcmToken => endpoint('/user/fcm-token');
 
-  static const Duration connectTimeout = Duration(seconds: 12);
-  static const Duration receiveTimeout = Duration(seconds: 12);
+  static const Duration connectTimeout = Duration(seconds: 15);
+  static const Duration receiveTimeout = Duration(seconds: 15);
 }

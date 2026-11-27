@@ -3,19 +3,20 @@ import 'package:flutter/services.dart';
 import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/features/masyarakat/presentation/widgets/info_highlight_card.dart';
 
-/// Halaman bantuan kontak untuk masyarakat.
+/// Halaman bantuan kontak resmi untuk masyarakat Kabupaten Jember.
 ///
-/// Menampilkan kanal resmi (WhatsApp, telepon, email) beserta jam layanan.
-/// Nomor dan alamat dapat disesuaikan pada konstanta di bawah.
+/// Tampilan bersih, konsisten, dan rapi mengikuti standar Pengaturan Notifikasi.
 class HubungiKamiPage extends StatelessWidget {
   const HubungiKamiPage({super.key});
 
-  // ─── Data kanal kontak ────────────────────────────────────────────────────
+  // ─── Data kanal kontak resmi Pemkab Jember ────────────────────────────────
   static const String _whatsappDisplay = '+62 812-3456-7890';
-  static const String _phoneDisplay = '(021) 1234-5678';
-  static const String _email = 'pengaduan@jeki.go.id';
+  static const String _phoneDisplay = '(0331) 487-123';
+  static const String _email = 'pengaduan@jeki.jemberkab.go.id';
+  static const String _officeName =
+      'Dinas PU Bina Marga & Sumber Daya Air Kab. Jember';
   static const String _address =
-      'Jl. Contoh Raya No. 1, Kantor Dinas Pekerjaan Umum, Jakarta';
+      'Jl. Hos Cokroaminoto No. 34, Kaliwates, Kec. Kaliwates, Kabupaten Jember, Jawa Timur 68131';
   static const String _operationalHours = 'Senin – Jumat, 08.00 – 16.00 WIB';
 
   @override
@@ -32,95 +33,51 @@ class HubungiKamiPage extends StatelessWidget {
         elevation: 0,
       ),
       body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildHero(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Kanal Resmi',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildContactTile(
-                    context,
-                    icon: Icons.chat_bubble_outline,
-                    iconColor: const Color(0xFF25D366),
-                    title: 'WhatsApp Pengaduan',
-                    subtitle: _whatsappDisplay,
-                    note: 'Balasan pada jam layanan',
-                    copyValue: _whatsappDisplay,
-                    onTap: () =>
-                        _copy(context, _whatsappDisplay, 'Nomor WhatsApp'),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildContactTile(
-                    context,
-                    icon: Icons.call_outlined,
-                    iconColor: AppColors.primary,
-                    title: 'Telepon Kantor',
-                    subtitle: _phoneDisplay,
-                    note: _operationalHours,
-                    copyValue: _phoneDisplay,
-                    onTap: () => _copy(context, _phoneDisplay, 'Nomor telepon'),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildContactTile(
-                    context,
-                    icon: Icons.mail_outline,
-                    iconColor: AppColors.statusVerification,
-                    title: 'Email Pengaduan',
-                    subtitle: _email,
-                    note: 'Sertakan nomor laporan pada subjek',
-                    copyValue: _email,
-                    onTap: () => _copy(context, _email, 'Alamat email'),
-                  ),
-                  const SizedBox(height: 28),
-                  const Text(
-                    'Kunjungi Kantor',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildOfficeCard(context),
-                  const SizedBox(height: 24),
-                  _buildReminderCard(),
-                ],
-              ),
-            ),
+            _buildHeaderCard(),
+            const SizedBox(height: 24),
+            _sectionTitle('Kanal Resmi Pengaduan'),
+            const SizedBox(height: 12),
+            _buildContactsCard(context),
+            const SizedBox(height: 24),
+            _sectionTitle('Kunjungi Kantor Dinas'),
+            const SizedBox(height: 12),
+            _buildOfficeCard(context),
+            const SizedBox(height: 24),
+            _sectionTitle('Informasi Tambahan'),
+            const SizedBox(height: 12),
+            _buildReminderCard(),
+            const SizedBox(height: 20),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHero() {
+  Widget _buildHeaderCard() {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-      decoration: const BoxDecoration(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
         gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(16),
+              color: Colors.white.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(
               Icons.support_agent_rounded,
@@ -128,23 +85,93 @@ class HubungiKamiPage extends StatelessWidget {
               size: 26,
             ),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Ada pertanyaan atau kendala?',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Pusat Layanan Warga',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Ada pertanyaan atau kendala? Tim pengaduan JEKI siap membantu Anda melalui kanal resmi.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Tim pengaduan siap membantu Anda melalui kanal resmi berikut.',
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: Colors.white.withValues(alpha: 0.85),
-            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContactsCard(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          _buildContactTile(
+            context,
+            icon: Icons.chat_bubble_outline,
+            iconColor: const Color(0xFF25D366),
+            title: 'WhatsApp Pengaduan',
+            subtitle: _whatsappDisplay,
+            note: 'Respon cepat pada jam operasional kerja',
+            copyValue: _whatsappDisplay,
+          ),
+          const Divider(height: 1, indent: 60),
+          _buildContactTile(
+            context,
+            icon: Icons.call_outlined,
+            iconColor: AppColors.primary,
+            title: 'Telepon Kantor',
+            subtitle: _phoneDisplay,
+            note: _operationalHours,
+            copyValue: _phoneDisplay,
+          ),
+          const Divider(height: 1, indent: 60),
+          _buildContactTile(
+            context,
+            icon: Icons.mail_outline,
+            iconColor: const Color(0xFF3B82F6),
+            title: 'Email Pengaduan',
+            subtitle: _email,
+            note: 'Cantumkan nomor laporan pada subjek email',
+            copyValue: _email,
           ),
         ],
       ),
@@ -159,76 +186,68 @@ class HubungiKamiPage extends StatelessWidget {
     required String subtitle,
     required String note,
     required String copyValue,
-    required VoidCallback onTap,
   }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 12,
-                offset: const Offset(0, 6),
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => _copy(context, copyValue, title),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
               ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: iconColor, size: 22),
+              child: Icon(icon, color: iconColor, size: 22),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    note,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      note,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
+            ),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(8),
               ),
-              const Icon(
+              child: const Icon(
                 Icons.copy_rounded,
-                size: 18,
-                color: AppColors.textMuted,
+                size: 16,
+                color: AppColors.textSecondary,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -239,12 +258,12 @@ class HubungiKamiPage extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
+            blurRadius: 10,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -268,13 +287,27 @@ class HubungiKamiPage extends StatelessWidget {
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: Text(
-                  _address,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    height: 1.55,
-                    color: AppColors.textPrimary,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      _officeName,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      _address,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -286,11 +319,11 @@ class HubungiKamiPage extends StatelessWidget {
             children: [
               const Icon(Icons.schedule, size: 16, color: AppColors.textMuted),
               const SizedBox(width: 8),
-              Expanded(
+              const Expanded(
                 child: Text(
                   _operationalHours,
-                  style: const TextStyle(
-                    fontSize: 12.5,
+                  style: TextStyle(
+                    fontSize: 12,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -300,16 +333,16 @@ class HubungiKamiPage extends StatelessWidget {
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
-            height: 44,
+            height: 42,
             child: OutlinedButton.icon(
               onPressed: () => _copy(context, _address, 'Alamat kantor'),
               icon: const Icon(
                 Icons.copy_all_outlined,
-                size: 18,
+                size: 16,
                 color: AppColors.primary,
               ),
               label: const Text(
-                'Salin Alamat',
+                'Salin Alamat Lengkap',
                 style: TextStyle(
                   color: AppColors.primary,
                   fontSize: 13,
@@ -318,7 +351,7 @@ class HubungiKamiPage extends StatelessWidget {
               ),
               style: OutlinedButton.styleFrom(
                 side: BorderSide(
-                  color: AppColors.primary.withValues(alpha: 0.4),
+                  color: AppColors.primary.withValues(alpha: 0.3),
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -332,12 +365,11 @@ class HubungiKamiPage extends StatelessWidget {
   }
 
   Widget _buildReminderCard() {
-    return InfoHighlightCard(
-      icon: Icons.edit_note_rounded,
+    return const InfoHighlightCard(
+      icon: Icons.info_outline,
       title: 'Penting Diketahui',
-      lines: const [
-        'Untuk laporan kerusakan, gunakan fitur Buat Laporan di aplikasi agar '
-            'laporan otomatis tercatat dan dapat dipantau statusnya.',
+      lines: [
+        'Untuk pelaporan kerusakan jalan, jembatan, atau saluran air, silakan gunakan menu "Buat Laporan" di aplikasi agar pengaduan Anda otomatis tercatat dan dapat dipantau perkembangannya.',
       ],
     );
   }
@@ -346,7 +378,7 @@ class HubungiKamiPage extends StatelessWidget {
     Clipboard.setData(ClipboardData(text: value));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$label disalin ke papan klip'),
+        content: Text('$label berhasil disalin'),
         backgroundColor: AppColors.success,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

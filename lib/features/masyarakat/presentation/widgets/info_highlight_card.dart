@@ -1,13 +1,8 @@
 import 'package:flutter/material.dart';
-
 import '../../../../../core/constants/app_colors.dart';
 
-/// Kartu penjelas yang tampilannya sama dengan kartu "Notifikasi Aktif" di
-/// halaman Pengaturan Notifikasi: latar gradient primary, sudut 20, ikon di
-/// dalam tile putih transparan, judul tebal putih, dan isi teks putih lembut.
-///
-/// Dipakai bersama oleh halaman Keamanan, Panduan Melapor, dan Hubungi Kami
-/// supaya tidak ada lagi perbedaan warna/border antar halaman.
+/// Kartu catatan / tips dengan tampilan bersih & rapi (soft pastel),
+/// konsisten dengan kartu info di halaman Pengaturan Notifikasi.
 class InfoHighlightCard extends StatelessWidget {
   const InfoHighlightCard({
     super.key,
@@ -27,30 +22,24 @@ class InfoHighlightCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isParagraph = lines.length == 1;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: AppColors.accentPink,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.15)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(14),
+              color: AppColors.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: Colors.white, size: 26),
+            child: Icon(icon, color: AppColors.primary, size: 20),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,19 +47,19 @@ class InfoHighlightCard extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
                 if (isParagraph)
                   Text(
                     lines.first,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 12,
                       height: 1.5,
-                      color: Colors.white.withValues(alpha: 0.85),
+                      color: AppColors.textSecondary,
                     ),
                   )
                 else
@@ -80,22 +69,23 @@ class InfoHighlightCard extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             '\u2022',
                             style: TextStyle(
                               fontSize: 12,
                               height: 1.5,
-                              color: Colors.white.withValues(alpha: 0.85),
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               line,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 12,
                                 height: 1.5,
-                                color: Colors.white.withValues(alpha: 0.85),
+                                color: AppColors.textSecondary,
                               ),
                             ),
                           ),

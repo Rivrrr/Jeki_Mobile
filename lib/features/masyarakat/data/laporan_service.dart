@@ -1,5 +1,6 @@
 import 'package:image_picker/image_picker.dart';
 import 'package:infrast/core/services/api_client.dart';
+import 'package:infrast/core/services/offline_sync_service.dart';
 
 /// Service untuk operasi laporan masyarakat via REST API.
 class LaporanService {
@@ -51,20 +52,49 @@ class LaporanService {
     };
 
     final files = foto != null
-        ? await Future.wait(foto.asMap().entries.map((e) async => (
-              fieldName: 'foto[]',
-              bytes: await e.value.readAsBytes(),
-              fileName: 'foto_${e.key + 1}.jpg',
-            )))
+        ? await Future.wait(
+            foto.asMap().entries.map(
+              (e) async => (
+                fieldName: 'foto[]',
+                bytes: await e.value.readAsBytes(),
+                fileName: 'foto_${e.key + 1}.jpg',
+              ),
+            ),
+          )
         : null;
 
     return ApiClient.postMultipart('/laporan', fields: fields, files: files);
   }
 
   /// Konfirmasi penyelesaian pengerjaan oleh warga pelapor.
-  static Future<Map<String, dynamic>> konfirmasiSelesai(int id, {String status = 'setuju', String? catatan}) =>
-      ApiClient.post('/laporan/$id/konfirmasi-selesai', body: {
-        'status_konfirmasi': status,
-        if (catatan != null && catatan.isNotEmpty) 'catatan': catatan,
-      });
+  static Future<Map<String, dynamic>> konfirmasiSelesai(
+    int id, {
+    String status = 'setuju',
+    String? catatan,
+  }) async {
+    final body = {
+      'status_konfirmasi': status,
+      if (catatan != null && catatan.isNotEmpty) 'catatan': catatan,
+    };
+    final result = await ApiClient.post(
+      '/laporan/$id/konfirmasi-selesai',
+      body: body,
+    );
+    if (result['success'] != true && result['isNetworkError'] == true) {
+      await OfflineSyncService.enqueue(
+        endpoint: '/laporan/$id/konfirmasi-selesai',
+        body: body,
+        kategori: 'masyarakat',
+        dataRef: 'konfirmasi:$id',
+      );
+      return {
+        ...result,
+        'queued': true,
+        'message':
+            'Jaringan bermasalah. Konfirmasi tersimpan dan akan '
+            'dikirim otomatis saat koneksi stabil.',
+      };
+    }
+    return result;
+  }
 }

@@ -264,11 +264,14 @@ class _GPSCameraScreenState extends State<GPSCameraScreen> {
       backgroundColor: Colors.black,
       body: Stack(
         children: [
-          // 1. Camera Preview
-          SizedBox(
-            width: double.infinity,
-            height: double.infinity,
-            child: CameraPreview(_controller!),
+          // 1. Camera Preview (Preserve 9:16 Aspect Ratio)
+          Center(
+            child: AspectRatio(
+              aspectRatio: 9 / 16,
+              child: ClipRect(
+                child: CameraPreview(_controller!),
+              ),
+            ),
           ),
 
           // 2. GPS Overlay (Bottom - Responsif di semua ukuran layar & notch)

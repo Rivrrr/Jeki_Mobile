@@ -3,9 +3,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:infrast/core/constants/api_constants.dart';
 import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/core/services/storage_service.dart';
 import 'package:infrast/features/auth/data/auth_service.dart';
+import 'package:infrast/features/masyarakat/data/laporan_service.dart';
 
 /// Halaman edit profil masyarakat.
 ///
@@ -32,6 +34,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
   String _email = '';
   String _gender = 'Laki-laki';
   DateTime? _birthDate;
+
+  // Data wilayah (Kecamatan -> Kode Pos -> Kelurahan/Desa)
+  List<Map<String, dynamic>> _kecamatanList = [];
+  bool _loadingWilayah = true;
+  int? _selectedKecamatanId;
+  String? _selectedKodePos;
+  String? _selectedKelurahanNama;
+  String _rawAddressFromServer = '';
 
   /// URL foto profil aktif. `null` → tampilkan avatar inisial.
   String? _photoUrl;
@@ -65,24 +75,56 @@ class _EditProfilePageState extends State<EditProfilePage> {
       _applyUser(user);
       _loading = false;
     });
-    // Coba sinkronkan dengan server agar data terbaru yang tampil.
-    try {
-      final synced = await AuthService.syncUser();
-      if (mounted && synced != null) {
-        setState(() => _applyUser(synced));
+
+    // Muat data wilayah (kecamatan, kode pos, kelurahan) & sinkronkan profil paralel.
+    final results = await Future.wait([
+      LaporanService.fetchKecamatan().catchError((_) => <String, dynamic>{}),
+      AuthService.syncUser().catchError((_) => null),
+    ]);
+
+    if (!mounted) return;
+    final kecRes = results[0];
+    final synced = results[1];
+
+    setState(() {
+      if (kecRes != null && kecRes['success'] == true) {
+        final rawList = kecRes['data']?['data'] ?? kecRes['data'];
+        if (rawList is List) {
+          _kecamatanList = rawList
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
       }
-    } catch (_) {}
+      _loadingWilayah = false;
+      if (synced != null) {
+        _applyUser(synced);
+      }
+      _hydrateAddressFromMaster();
+    });
   }
 
   void _applyUser(Map<String, dynamic>? user) {
     if (user == null) return;
+    final roleData = user['role_data'] is Map
+        ? Map<String, dynamic>.from(user['role_data'] as Map)
+        : null;
+
     _nameController.text = user['name']?.toString() ?? '';
-    _phoneController.text = user['no_hp']?.toString() ?? '';
-    _addressController.text = user['address']?.toString() ?? '';
+    _phoneController.text =
+        (user['no_hp'] ?? roleData?['no_hp'])?.toString() ?? '';
+    _rawAddressFromServer =
+        (user['address'] ?? user['alamat'] ?? roleData?['alamat'])
+            ?.toString() ??
+        '';
+    if (_kecamatanList.isEmpty) {
+      _addressController.text = _rawAddressFromServer;
+    }
     _email = user['email']?.toString() ?? '';
-    final gender = user['gender']?.toString() ?? '';
+    final gender = (user['gender'] ?? roleData?['gender'])?.toString() ?? '';
     _gender = gender == 'Perempuan' ? 'Perempuan' : 'Laki-laki';
-    final birth = user['birth_date']?.toString() ?? '';
+    final birth =
+        (user['birth_date'] ?? roleData?['birth_date'])?.toString() ?? '';
     final parsed = birth.isNotEmpty ? DateTime.tryParse(birth) : null;
     // Tolak tanggal yang mustahil (sebelum 1900 atau di masa depan) agar
     // showDatePicker tidak menerima initialDate di luar range.
@@ -95,15 +137,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ? null
           : parsed;
     }
-    // Foto profil: utamakan URL absolut dari server. Bila hanya path
-    // (`profil/xxx.jpg`), bentuk URL lewat base aktif (lihat _resolvePhoto).
+    // Foto profil: normalisasi URL/path agar selalu mengarah ke host aktif.
     final photo = user['foto_profil_url']?.toString();
-    if (photo != null && photo.isNotEmpty) {
-      _photoUrl = photo;
-    } else {
-      final path = user['foto_profil']?.toString();
-      _photoUrl = (path == null || path.isEmpty) ? null : path;
-    }
+    final path = user['foto_profil']?.toString();
+    _photoUrl = ApiConstants.resolveMediaUrl(
+      (photo != null && photo.isNotEmpty) ? photo : path,
+    );
   }
 
   // ─── Foto profil ───────────────────────────────────────────────────────────
@@ -239,12 +278,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (!mounted) return false;
 
     if (res['success'] == true) {
-      final synced = await StorageService.getUser();
+      // Hanya perbarui URL foto dari server — jangan memanggil _applyUser()
+      // di sini karena akan menimpa input nama/HP/alamat/gender yang baru
+      // diisi pengguna sebelum updateProfile() dipanggil.
+      final synced = await AuthService.syncUser();
       if (!mounted) return true;
       setState(() {
         _pendingPhotoBytes = null;
         _pendingPhotoName = null;
-        _applyUser(synced);
+        if (synced != null) {
+          final photo = synced['foto_profil_url']?.toString();
+          final path = synced['foto_profil']?.toString();
+          _photoUrl = ApiConstants.resolveMediaUrl(
+            (photo != null && photo.isNotEmpty) ? photo : path,
+          );
+        }
       });
       return true;
     }
@@ -332,7 +380,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final res = await AuthService.updateProfile(
       name: _nameController.text.trim(),
       phone: _phoneController.text.trim(),
-      address: _addressController.text.trim(),
+      address: _composeFullAddress(),
       gender: _gender,
       birthDate: _birthDate != null
           ? DateFormat('yyyy-MM-dd').format(_birthDate!)
@@ -427,14 +475,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       },
                     ),
                     const SizedBox(height: 16),
-                    _buildField(
-                      label: 'Alamat Lengkap',
-                      controller: _addressController,
-                      hint: 'Masukkan alamat tempat tinggal',
-                      icon: Icons.location_on_outlined,
-                      maxLines: 3,
-                      textCapitalization: TextCapitalization.sentences,
-                    ),
+                    _buildAddressSection(),
                     const SizedBox(height: 16),
                     _buildGenderField(),
                     const SizedBox(height: 16),
@@ -478,6 +519,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     } else if (_photoUrl != null) {
       inner = Image.network(
         _photoUrl!,
+        key: ValueKey(_photoUrl),
         width: radius * 2,
         height: radius * 2,
         fit: BoxFit.cover,
@@ -685,6 +727,260 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
+  Map<String, dynamic>? get _selectedKecamatan {
+    if (_selectedKecamatanId == null) return null;
+    for (final k in _kecamatanList) {
+      if (k['id'] == _selectedKecamatanId) return k;
+    }
+    return null;
+  }
+
+  List<Map<String, dynamic>> get _kelurahanOfSelectedKecamatan {
+    final kec = _selectedKecamatan;
+    if (kec == null) return const [];
+    final raw = kec['kelurahan'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  List<String> get _kodePosOptions {
+    final set = <String>{};
+    for (final kel in _kelurahanOfSelectedKecamatan) {
+      final kp = kel['kode_pos']?.toString().trim() ?? '';
+      if (kp.isNotEmpty) set.add(kp);
+    }
+    final kecKp = _selectedKecamatan?['kode_pos']?.toString().trim() ?? '';
+    if (set.isEmpty && kecKp.isNotEmpty) set.add(kecKp);
+    final list = set.toList()..sort();
+    return list;
+  }
+
+  List<Map<String, dynamic>> get _kelurahanOptionsForKodePos {
+    final all = _kelurahanOfSelectedKecamatan;
+    if (_selectedKodePos == null || _selectedKodePos!.isEmpty) return all;
+    final filtered = all
+        .where((k) => k['kode_pos']?.toString().trim() == _selectedKodePos)
+        .toList();
+    return filtered.isNotEmpty ? filtered : all;
+  }
+
+  void _onKecamatanChanged(int? kecId) {
+    setState(() {
+      _selectedKecamatanId = kecId;
+      final codes = _kodePosOptions;
+      final defaultKp = _selectedKecamatan?['kode_pos']?.toString().trim();
+      _selectedKodePos = (defaultKp != null && codes.contains(defaultKp))
+          ? defaultKp
+          : (codes.isNotEmpty ? codes.first : null);
+      final kels = _kelurahanOptionsForKodePos;
+      _selectedKelurahanNama =
+          kels.isNotEmpty ? kels.first['nama']?.toString() : null;
+    });
+  }
+
+  void _onKodePosChanged(String? kodePos) {
+    setState(() {
+      _selectedKodePos = kodePos;
+      final kels = _kelurahanOptionsForKodePos;
+      _selectedKelurahanNama =
+          kels.isNotEmpty ? kels.first['nama']?.toString() : null;
+    });
+  }
+
+  void _hydrateAddressFromMaster() {
+    if (_kecamatanList.isEmpty || _rawAddressFromServer.isEmpty) {
+      _addressController.text = _rawAddressFromServer;
+      return;
+    }
+
+    final raw = _rawAddressFromServer.trim();
+    // Pola tersimpan: "<detail>, Kel./Desa <kel>, Kec. <kec>, <kode_pos>"
+    final kecMatch = RegExp(r'Kec\.\s*([^,]+)', caseSensitive: false).firstMatch(raw);
+    if (kecMatch == null) {
+      _addressController.text = raw;
+      return;
+    }
+
+    final kecName = kecMatch.group(1)!.trim().toLowerCase();
+    Map<String, dynamic>? matchedKec;
+    for (final k in _kecamatanList) {
+      if ((k['nama']?.toString().trim().toLowerCase() ?? '') == kecName) {
+        matchedKec = k;
+        break;
+      }
+    }
+
+    if (matchedKec == null) {
+      _addressController.text = raw;
+      return;
+    }
+
+    _selectedKecamatanId = matchedKec['id'] as int?;
+
+    final kpMatch = RegExp(r'\b(68\d{3})\b').firstMatch(raw);
+    final codes = _kodePosOptions;
+    if (kpMatch != null && codes.contains(kpMatch.group(1))) {
+      _selectedKodePos = kpMatch.group(1);
+    } else if (codes.isNotEmpty) {
+      _selectedKodePos = codes.first;
+    }
+
+    final kelMatch = RegExp(r'(?:Kel\.|Desa)\s+([^,]+)', caseSensitive: false)
+        .firstMatch(raw);
+    final kelOpts = _kelurahanOptionsForKodePos;
+    if (kelMatch != null) {
+      final targetKel = kelMatch.group(1)!.trim().toLowerCase();
+      for (final item in kelOpts) {
+        if ((item['nama']?.toString().trim().toLowerCase() ?? '') == targetKel) {
+          _selectedKelurahanNama = item['nama']?.toString();
+          break;
+        }
+      }
+    }
+    _selectedKelurahanNama ??=
+        kelOpts.isNotEmpty ? kelOpts.first['nama']?.toString() : null;
+
+    // Ekstrak detail jalan (bagian sebelum Kel./Desa atau Kec.)
+    var detail = raw;
+    detail = detail.replaceAll(RegExp(r',?\s*(?:Kel\.|Desa)\s+[^,]+', caseSensitive: false), '');
+    detail = detail.replaceAll(RegExp(r',?\s*Kec\.\s*[^,]+', caseSensitive: false), '');
+    detail = detail.replaceAll(RegExp(r',?\s*\b68\d{3}\b'), '');
+    _addressController.text = detail.replaceAll(RegExp(r'^[,\s]+|[,\s]+$'), '');
+  }
+
+  String _composeFullAddress() {
+    final detail = _addressController.text.trim();
+    final kec = _selectedKecamatan;
+    if (kec == null) return detail;
+
+    final parts = <String>[
+      if (detail.isNotEmpty) detail,
+    ];
+
+    if (_selectedKelurahanNama != null && _selectedKelurahanNama!.isNotEmpty) {
+      String tipe = 'Desa';
+      for (final item in _kelurahanOfSelectedKecamatan) {
+        if (item['nama']?.toString() == _selectedKelurahanNama) {
+          tipe = (item['tipe']?.toString() == 'kelurahan') ? 'Kel.' : 'Desa';
+          break;
+        }
+      }
+      parts.add('$tipe $_selectedKelurahanNama');
+    }
+
+    parts.add('Kec. ${kec['nama']}');
+    if (_selectedKodePos != null && _selectedKodePos!.isNotEmpty) {
+      parts.add(_selectedKodePos!);
+    }
+
+    return parts.join(', ');
+  }
+
+  Widget _buildAddressSection() {
+    final kodePosList = _kodePosOptions;
+    final kelList = _kelurahanOptionsForKodePos;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabel('Kecamatan'),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<int>(
+          key: ValueKey('kec_${_selectedKecamatanId}_${_kecamatanList.length}'),
+          initialValue: _kecamatanList.any((k) => k['id'] == _selectedKecamatanId)
+              ? _selectedKecamatanId
+              : null,
+          isExpanded: true,
+          decoration: _inputDecoration(
+            hint: _loadingWilayah ? 'Memuat kecamatan...' : 'Pilih kecamatan',
+            icon: Icons.location_city_outlined,
+          ),
+          borderRadius: BorderRadius.circular(14),
+          items: _kecamatanList
+              .map(
+                (k) => DropdownMenuItem<int>(
+                  value: k['id'] as int,
+                  child: Text(k['nama']?.toString() ?? '-'),
+                ),
+              )
+              .toList(),
+          onChanged: _loadingWilayah ? null : _onKecamatanChanged,
+        ),
+        const SizedBox(height: 16),
+        _buildLabel('Kode Pos'),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          key: ValueKey('kp_${_selectedKecamatanId}_$_selectedKodePos'),
+          initialValue: kodePosList.contains(_selectedKodePos)
+              ? _selectedKodePos
+              : null,
+          isExpanded: true,
+          decoration: _inputDecoration(
+            hint: _selectedKecamatanId == null
+                ? 'Pilih kecamatan terlebih dahulu'
+                : 'Pilih kode pos',
+            icon: Icons.markunread_mailbox_outlined,
+          ),
+          borderRadius: BorderRadius.circular(14),
+          items: kodePosList
+              .map(
+                (kp) => DropdownMenuItem<String>(
+                  value: kp,
+                  child: Text(kp),
+                ),
+              )
+              .toList(),
+          onChanged: _selectedKecamatanId == null ? null : _onKodePosChanged,
+        ),
+        if (kelList.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _buildLabel('Kelurahan / Desa (Otomatis dari Kode Pos)'),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            key: ValueKey('kel_${_selectedKodePos}_$_selectedKelurahanNama'),
+            initialValue: kelList.any(
+                    (k) => k['nama']?.toString() == _selectedKelurahanNama)
+                ? _selectedKelurahanNama
+                : null,
+            isExpanded: true,
+            decoration: _inputDecoration(
+              hint: 'Otomatis terpilih berdasarkan kode pos',
+              icon: Icons.home_work_outlined,
+            ),
+            borderRadius: BorderRadius.circular(14),
+            items: kelList
+                .map(
+                  (k) => DropdownMenuItem<String>(
+                    value: k['nama']?.toString(),
+                    child: Text(
+                      '${k['tipe'] == 'kelurahan' ? 'Kel.' : 'Desa'} ${k['nama']}',
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value != null) {
+                setState(() => _selectedKelurahanNama = value);
+              }
+            },
+          ),
+        ],
+        const SizedBox(height: 16),
+        _buildField(
+          label: 'Detail Alamat (Jalan / Blok / RT-RW)',
+          controller: _addressController,
+          hint: 'Contoh: Jl. Kalimantan No. 12, Blok A, RT 02/RW 01',
+          icon: Icons.location_on_outlined,
+          maxLines: 2,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+      ],
+    );
+  }
+
   Widget _buildGenderField() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -692,6 +988,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         _buildLabel('Jenis Kelamin'),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
+          key: ValueKey('gender_$_gender'),
           initialValue: _gender,
           decoration: _inputDecoration(
             hint: 'Pilih jenis kelamin',

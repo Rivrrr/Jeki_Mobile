@@ -43,7 +43,17 @@ class ApiClient {
   static Map<String, dynamic> _parseResponse(http.Response response) {
     try {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
-      final isSuccess = response.statusCode >= 200 && response.statusCode < 300;
+      final httpOk = response.statusCode >= 200 && response.statusCode < 300;
+
+      // Backend membalas HTTP 200 untuk "perlu verifikasi email/HP" dengan
+      // `success: false` di body. HTTP 200 saja tidak berarti sudah login,
+      // jadi status sukses wajib melihat body juga.
+      final bodySaysFalse = body['success'] == false;
+      final needsVerification =
+          body['needs_email_verification'] == true ||
+          body['needs_phone_verification'] == true;
+      final isSuccess = httpOk && !bodySaysFalse && !needsVerification;
+
       return {
         'success': isSuccess,
         'statusCode': response.statusCode,
@@ -54,7 +64,20 @@ class ApiClient {
         'role_mismatch': body['role_mismatch'] == true,
         'user_role': body['user_role'],
         'expected_role': body['expected_role'],
-        'errors': body['errors'],
+
+        // Flag di root body diteruskan agar pemanggil bisa membedakan
+        // "berhasil login" vs "masih perlu verifikasi email/HP".
+        'needs_email_verification': body['needs_email_verification'] == true,
+        'needs_phone_verification': body['needs_phone_verification'] == true,
+        'already_registered': body['already_registered'] == true,
+        'is_registered': body['is_registered'],
+        'email': body['email'],
+        'expires_in': body['expires_in'],
+        'resend_cooldown': body['resend_cooldown'],
+        'retry_after': body['retry_af vter'],
+        'debug_kode': body['debug_kode'],
+        'attempts_left': body['attempts_left'],
+
         'raw_body': body,
       };
     } catch (_) {

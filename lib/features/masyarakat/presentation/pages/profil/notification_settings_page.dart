@@ -19,7 +19,8 @@ class NotificationSettingsPage extends StatefulWidget {
       _NotificationSettingsPageState();
 }
 
-class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
+class _NotificationSettingsPageState extends State<NotificationSettingsPage>
+    with WidgetsBindingObserver {
   bool _loading = true;
   bool _permissionGranted = false;
 
@@ -32,7 +33,28 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshPermissionStatus();
+    }
+  }
+
+  Future<void> _refreshPermissionStatus() async {
+    final latest = await NotificationService.getPermissionStatus();
+    if (mounted && latest != _permissionGranted) {
+      setState(() => _permissionGranted = latest);
+    }
   }
 
   Future<void> _load() async {
@@ -63,14 +85,25 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     final granted = await NotificationService.requestPermission();
     if (!mounted) return;
     setState(() => _permissionGranted = granted);
+    if (granted) {
+      NotificationService.syncPreferencesWithBackend();
+    }
     _showSnack(
-      granted ? 'Izin notifikasi berhasil diberikan' : 'Izin notifikasi belum diberikan. Anda dapat mengaktifkannya di pengaturan perangkat.',
+      granted
+          ? 'Izin notifikasi berhasil diberikan'
+          : 'Izin notifikasi belum diberikan. Anda dapat mengaktifkannya di pengaturan perangkat.',
       isError: !granted,
     );
   }
 
-  Future<void> _updatePreference(Future<void> Function() save) async {
+  Future<void> _updatePreference(
+    Future<void> Function() save, {
+    bool syncBackend = false,
+  }) async {
     await save();
+    if (syncBackend) {
+      NotificationService.syncPreferencesWithBackend();
+    }
     if (!mounted) return;
     _showSnack('Preferensi notifikasi disimpan');
   }
@@ -122,6 +155,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                         setState(() => _enabled = value);
                         await _updatePreference(
                           () => NotificationSettingsService.setEnabled(value),
+                          syncBackend: true,
                         );
                       },
                     ),
@@ -176,6 +210,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                                     NotificationSettingsService.setLaporanUpdate(
                                       value,
                                     ),
+                                syncBackend: true,
                               );
                             }
                           : null,
@@ -193,6 +228,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                                 () => NotificationSettingsService.setPengumuman(
                                   value,
                                 ),
+                                syncBackend: true,
                               );
                             }
                           : null,

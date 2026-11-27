@@ -3,6 +3,8 @@ import 'package:infrast/core/constants/api_constants.dart';
 import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/core/constants/app_sizes.dart';
 import 'package:infrast/features/auth/data/auth_service.dart';
+import 'package:infrast/features/auth/presentation/widgets/google_email_verification_sheet.dart';
+import 'package:infrast/features/auth/presentation/widgets/google_sign_in_button.dart';
 import 'package:infrast/features/auth/presentation/screens/register_screen.dart';
 import 'package:infrast/features/pelaksana/presentation/main_pelaksana_page.dart';
 import 'package:infrast/features/masyarakat/presentation/pages/main_navigation_page.dart';
@@ -126,11 +128,12 @@ class _LoginScreenState extends State<LoginScreen> {
   void _handleGoogleLogin() async {
     setState(() => _isLoading = true);
 
-    final result = await AuthService.loginWithGoogle();
+    final result = await AuthService.loginWithGoogle(mode: 'login');
 
     if (!mounted) return;
     setState(() => _isLoading = false);
 
+    // 1. Sukses masuk langsung
     if (result['success'] == true) {
       Navigator.pushReplacement(
         context,
@@ -139,9 +142,91 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // Pengguna menutup dialog pemilih akun: tidak perlu menampilkan error.
+    // 2. Dibatalkan oleh pengguna
     if (result['cancelled'] == true) return;
 
+    // 3. Butuh verifikasi email (jika akun baru atau belum verifikasi OTP)
+    if (result['needs_email_verification'] == true) {
+      final verifyResult = await showGoogleEmailVerificationSheet(
+        context,
+        email: result['email'] as String? ?? '',
+        initialMessage: result['message'] as String?,
+        resendCooldown: (result['resend_cooldown'] as num?)?.toInt(),
+      );
+
+      if (verifyResult != null && verifyResult.success && mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const MainNavigation()),
+        );
+      }
+      return;
+    }
+
+    // 4. Belum terdaftar -> tampilkan dialog peringatan disuruh registrasi
+    if (result['is_registered'] == false) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 28),
+              SizedBox(width: 10),
+              Text(
+                'Akun Belum Terdaftar',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              ),
+            ],
+          ),
+          content: Text(
+            result['message'] ??
+                'Akun Google ini belum terdaftar di JEKI. Silakan lakukan registrasi terlebih dahulu.',
+            style: const TextStyle(fontSize: 14, height: 1.4),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: const Text('Daftar Sekarang'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    // 5. Role mismatch (bukan akun masyarakat)
+    if (result['role_mismatch'] == true) {
+      UserFriendlyDialog.show(
+        context: context,
+        type: DialogType.warning,
+        title: 'Khusus Warga Masyarakat',
+        message: result['message'] ??
+            'Login Google hanya diperuntukkan bagi warga masyarakat. Akun petugas pelaksana silakan masuk melalui formulir login dengan email dan kata sandi.',
+        solutionSteps: const [
+          'Gunakan formulir login biasa di atas.',
+          'Masukkan email dan kata sandi petugas pelaksana.',
+        ],
+        primaryButtonText: 'Mengerti',
+      );
+      return;
+    }
+
+    // 6. Network error
     if (result['isNetworkError'] == true) {
       UserFriendlyDialog.show(
         context: context,
@@ -154,6 +239,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    // 7. Generic error
     UserFriendlyDialog.show(
       context: context,
       type: DialogType.error,
@@ -258,18 +344,17 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
 
-            // â”€â”€ Floating Form Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-            Transform.translate(
-              offset: const Offset(0, -40),
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 24),
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: AppColors.cardSurface,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
+            // Form card — beri jarak dari lekukan header, tanpa menimpanya
+            const SizedBox(height: 8),
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: AppColors.cardSurface,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
                       blurRadius: 20,
                       offset: const Offset(0, 6),
                     ),
@@ -375,42 +460,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
 
-                      // â”€â”€ Quick-fill demo accounts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Isi Cepat Akun Demo:',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Demo akun masyarakat
-                      _quickFillChip(
-                        label: 'ðŸ‘¤ Warga: masyarakat@jeki.id',
-                        onTap: () {
-                          _emailController.text = 'masyarakat@jeki.id';
-                          _passwordController.text = 'password';
-                        },
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(height: 6),
-
-                      // Demo akun pelaksana
-                      _quickFillChip(
-                        label: 'ðŸ”§ Pelaksana: budi.pelaksana@jeki.id',
-                        onTap: () {
-                          _emailController.text = 'budi.pelaksana@jeki.id';
-                          _passwordController.text = 'password';
-                        },
-                        color: const Color(0xFF0369A1),
-                      ),
-
                       const SizedBox(height: 20),
 
-                      // â”€â”€ Tombol Login â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                      // TOMBOL LOGIN
                       ElevatedButton(
                         onPressed: _isLoading ? null : _handleLogin,
                         style: ElevatedButton.styleFrom(
@@ -481,178 +533,51 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       const SizedBox(height: 16),
 
-                      // ── Google SSO ────────────────────────────────
-                      Tooltip(
-                        message: 'Masuk dengan akun Google',
-                        child: OutlinedButton(
-                          onPressed: _isLoading ? null : _handleGoogleLogin,
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                            side: BorderSide(
-                              color: AppColors.border.withValues(alpha: 0.9),
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 22,
-                                height: 22,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF4285F4),
-                                  shape: BoxShape.circle,
-                                ),
-                                alignment: Alignment.center,
-                                child: const Text(
-                                  'G',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                    height: 1.1,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Text(
-                                'Masuk dengan Google',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary.withValues(
-                                    alpha: 0.85,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      // Tombol Google (tampilan standar)
+                      GoogleSignInButton(
+                        label: 'Masuk dengan Google',
+                        isLoading: _isLoading,
+                        onPressed: _handleGoogleLogin,
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
 
-            // â”€â”€ Footer: daftar & info pelaksana â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-            Transform.translate(
-              offset: const Offset(0, -30),
-              child: Column(
-                children: [
-                  // Link daftar (hanya untuk masyarakat)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text(
-                        'Belum punya akun? ',
-                        style: TextStyle(color: AppColors.textSecondary),
+            // Link daftar (hanya untuk masyarakat)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  'Belum punya akun? ',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const RegisterScreen(),
                       ),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const RegisterScreen(),
-                            ),
-                          );
-                        },
-                        child: const Text(
-                          'Daftar Sekarang',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Info akun pelaksana didaftarkan admin
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0369A1).withValues(alpha: 0.07),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: const Color(0xFF0369A1).withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline_rounded,
-                            size: 16,
-                            color: Color(0xFF0369A1),
-                          ),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Akun Petugas Pelaksana hanya bisa didaftarkan oleh Administrator Dinas melalui Web Dashboard.',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF0C4A6E),
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    );
+                  },
+                  child: const Text(
+                    'Daftar Sekarang',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 30),
-                ],
-              ),
+                ),
+              ],
             ),
+            const SizedBox(height: 32),
           ],
         ),
       ),
     );
   }
 
-  Widget _quickFillChip({
-    required String label,
-    required VoidCallback onTap,
-    required Color color,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.3)),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.flash_on_rounded, size: 16, color: color),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class CustomHeaderClipper extends CustomClipper<Path> {

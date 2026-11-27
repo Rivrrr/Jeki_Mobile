@@ -39,18 +39,26 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
     if (!mounted) return;
 
     if (result['success'] == true) {
-      final raw = result['data'];
-      final list = (raw is List)
-          ? raw
+      // ApiClient membungkus body di 'data', sehingga list notifikasi ada di
+      // data['data'] dan jumlah unread di data['unread_count'].
+      final body = result['data'];
+      final Map<String, dynamic> payload =
+          body is Map ? Map<String, dynamic>.from(body) : <String, dynamic>{};
+      final rawList = payload['data'];
+      final list = (rawList is List)
+          ? rawList
               .whereType<Map>()
               .map((e) => Map<String, dynamic>.from(e))
               .toList(growable: false)
           : <Map<String, dynamic>>[];
+      final unread = payload['unread_count'];
       setState(() {
         _items = list;
-        _unread = (result['unread_count'] is int)
-            ? result['unread_count'] as int
-            : list.where((n) => n['dibaca'] != true).length;
+        _unread = (unread is int)
+            ? unread
+            : (unread is num)
+                ? unread.toInt()
+                : list.where((n) => n['dibaca'] != true).length;
         _loading = false;
       });
     } else {

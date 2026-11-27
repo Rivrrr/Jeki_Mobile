@@ -63,6 +63,7 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
     )..repeat();
 
     _initLocation();
+
     _loadLaporan();
     _loadCurrentUser();
     _initCompass();
@@ -86,6 +87,7 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
   void dispose() {
     _positionStreamSub?.cancel();
     _compassStreamSub?.cancel();
+
     _pulseController.dispose();
     _sheetAnimCtrl.dispose();
     super.dispose();
@@ -171,12 +173,13 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
           Geolocator.getPositionStream(
             locationSettings: const LocationSettings(
               accuracy: LocationAccuracy.best,
-              distanceFilter: 10, // update setiap bergeser 10 meter untuk stabilitas
+              distanceFilter:
+                  10, // update setiap bergeser 10 meter untuk stabilitas
             ),
           ).listen((Position newPos) {
             if (mounted) {
               final newLoc = LatLng(newPos.latitude, newPos.longitude);
-              
+
               // Stabilitas: Hanya update state jika posisi benar-benar berubah signifikan
               if (newLoc != _userLocation) {
                 setState(() {
@@ -382,8 +385,8 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
     return Scaffold(
       backgroundColor: Colors.grey[100],
       body: Stack(
-      children: [
-        // ── Peta Google Maps Standard View ──────────────────────────────
+        children: [
+          // ── Peta Google Maps Standard View ──────────────────────────────
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
@@ -575,7 +578,8 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 12,                                  offset: const Offset(0, 3),
+                                blurRadius: 12,
+                                offset: const Offset(0, 3),
                               ),
                             ],
                           ),
@@ -754,33 +758,17 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _buildLegendItem(
-                    const Color(0xFFF59E0B),
-                    'Menunggu',
-                  ),
-                  _buildLegendItem(
-                    const Color(0xFF3B82F6),
-                    'Diproses',
-                  ),
-                  _buildLegendItem(
-                    const Color(0xFF10B981),
-                    'Selesai',
-                  ),
-                  _buildLegendItem(
-                    const Color(0xFFE91E63),
-                    'Laporan Saya',
-                  ),
+                  _buildLegendItem(const Color(0xFFF59E0B), 'Menunggu'),
+                  _buildLegendItem(const Color(0xFF3B82F6), 'Diproses'),
+                  _buildLegendItem(const Color(0xFF10B981), 'Selesai'),
+                  _buildLegendItem(const Color(0xFFE91E63), 'Laporan Saya'),
                 ],
               ),
             ),
           ),
 
           // ── Kompas Navigasi ─────────────────────────────────────────────
-          Positioned(
-            bottom: 120,
-            right: 20,
-            child: _buildCompass(),
-          ),
+          Positioned(bottom: 120, right: 20, child: _buildCompass()),
 
           // ── Slide-up Card Laporan Terpilih ──────────────────────────────
           if (_selectedLaporan != null)
@@ -839,10 +827,11 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
                 children: [
                   Positioned(
                     top: 4,
-                    child: Text('N', 
+                    child: Text(
+                      'N',
                       style: TextStyle(
-                        fontSize: 10, 
-                        fontWeight: FontWeight.bold, 
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
                         color: Colors.red,
                       ),
                     ),
@@ -857,7 +846,10 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
             Container(
               width: 4,
               height: 4,
-              decoration: const BoxDecoration(color: Colors.black, shape: BoxShape.circle),
+              decoration: const BoxDecoration(
+                color: Colors.black,
+                shape: BoxShape.circle,
+              ),
             ),
           ],
         ),
@@ -880,11 +872,7 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Icon(
-            Icons.location_on,
-            color: color,
-            size: isSelected ? 40 : 32,
-          ),
+          Icon(Icons.location_on, color: color, size: isSelected ? 40 : 32),
           Positioned(
             top: isSelected ? 10 : 7,
             child: Container(
@@ -1283,15 +1271,21 @@ class _CompassPainter extends CustomPainter {
 
     // North needle (red)
     paint.color = Colors.red;
-    canvas.drawLine(Offset(size.width / 2, size.height / 2), Offset(size.width / 2, 4), paint);
+    canvas.drawLine(
+      Offset(size.width / 2, size.height / 2),
+      Offset(size.width / 2, 4),
+      paint,
+    );
 
     // South needle (blue/grey)
     paint.color = Colors.blueGrey;
-    canvas.drawLine(Offset(size.width / 2, size.height / 2), Offset(size.width / 2, size.height - 4), paint);
+    canvas.drawLine(
+      Offset(size.width / 2, size.height / 2),
+      Offset(size.width / 2, size.height - 4),
+      paint,
+    );
   }
 
   @override
   bool shouldRepaint(CustomPainter oldDelegate) => false;
 }
-
-

@@ -1,12 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Varian dark mode: latar gelap + logo awal yang sama (logo asli, tidak
-     diubah). Dipakai oleh LaunchTheme di values-night/styles.xml. -->
+<!-- Varian dark mode. Sengaja SAMA dengan launch_background.xml: splash
+     memakai gradient brand, bukan hitam, agar hanya ada satu tampilan splash
+     yang konsisten di light maupun dark mode. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/black" />
-
     <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="linear"
+                android:angle="315"
+                android:startColor="#B50060"
+                android:centerColor="#FD3F92"
+                android:endColor="#DC2079" />
+        </shape>
+    </item>
+    <item
+        android:width="128dp"
+        android:height="128dp"
+        android:gravity="center">
         <bitmap
-            android:gravity="center"
-            android:src="@drawable/splash_logo" />
+            android:gravity="fill"
+            android:src="@drawable/splash_mark" />
     </item>
 </layer-list>

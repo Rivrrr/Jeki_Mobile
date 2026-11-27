@@ -108,14 +108,40 @@ class FotoHelper {
 
       final frame = await codec.getNextFrame();
       final image = frame.image;
-      final width = image.width.toDouble();
-      final height = image.height.toDouble();
+      final rawWidth = image.width.toDouble();
+      final rawHeight = image.height.toDouble();
+
+      // Hitung dimensi crop untuk rasio 9:16 portrait
+      final targetRatio = 9.0 / 16.0;
+      final currentRatio = rawWidth / rawHeight;
+      double cropW = rawWidth;
+      double cropH = rawHeight;
+      double offsetX = 0.0;
+      double offsetY = 0.0;
+
+      if (currentRatio > targetRatio) {
+        // Terlalu lebar -> crop kiri & kanan
+        cropW = rawHeight * targetRatio;
+        offsetX = (rawWidth - cropW) / 2.0;
+      } else if (currentRatio < targetRatio) {
+        // Terlalu tinggi -> crop atas & bawah
+        cropH = rawWidth / targetRatio;
+        offsetY = (rawHeight - cropH) / 2.0;
+      }
+
+      final width = cropW;
+      final height = cropH;
 
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, width, height));
 
-      // 1. Gambar foto asli
-      canvas.drawImage(image, Offset.zero, Paint());
+      // 1. Gambar foto asli dengan potongan 9:16
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(offsetX, offsetY, cropW, cropH),
+        Rect.fromLTWH(0, 0, width, height),
+        Paint(),
+      );
 
       // 2. Format Waktu WIB (UTC+7)
       final nowUtc = DateTime.now().toUtc();

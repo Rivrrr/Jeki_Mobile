@@ -41,7 +41,7 @@ class StepFoto extends StatelessWidget {
                   text: 'minimal 3 foto',
                   style: TextStyle(color: Color(0xFFE91E63), fontWeight: FontWeight.bold),
                 ),
-                TextSpan(text: ' bukti kerusakan langsung dengan kamera di lokasi (Watermark otomatis GPS & WIB).'),
+                TextSpan(text: ' kerusakan. Foto diambil langsung dari kamera.'),
               ],
             ),
           ),
@@ -198,14 +198,6 @@ class StepFoto extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Foto wajib diambil langsung menggunakan kamera di lokasi. Pilihan dari galeri tidak diperbolehkan demi keaslian laporan.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Color(0xFF94A3B8),
-                      fontSize: 11,
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -494,46 +486,6 @@ class StepFoto extends StatelessWidget {
 
           const SizedBox(height: 20),
 
-          // Ketentuan Validasi Lapangan Card
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFFBEB),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFFDE68A)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.gavel_rounded, color: Color(0xFFD97706), size: 18),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Ketentuan Validasi Lapangan',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF92400E),
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        'Wajib mengambil minimal 3 foto bukti kerusakan langsung di lokasi kejadian. Pilihan dari galeri tidak diperbolehkan. Sistem otomatis menyematkan koordinat lokasi dan waktu WIB di foto.',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFFB45309),
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );

@@ -10,7 +10,6 @@ import 'package:infrast/core/services/laporan_service.dart';
 class StepLokasi extends StatefulWidget {
   final TextEditingController alamatController;
   final TextEditingController detailController;
-  final int? selectedKecamatanId;
   final String? selectedKecamatanNama;
   final double? latitude;
   final double? longitude;
@@ -21,7 +20,6 @@ class StepLokasi extends StatefulWidget {
     super.key,
     required this.alamatController,
     required this.detailController,
-    required this.selectedKecamatanId,
     required this.selectedKecamatanNama,
     this.latitude,
     this.longitude,
@@ -39,7 +37,6 @@ class _StepLokasiState extends State<StepLokasi> {
 
   final MapController _mapController = MapController();
   List<Map<String, dynamic>> _kecamatanList = [];
-  bool _loadingKec = true;
   bool _isGettingLocation = false;
   LatLng _selectedPoint = jemberCenter;
   bool _hasUserLocation = false;
@@ -150,10 +147,7 @@ class _StepLokasiState extends State<StepLokasi> {
         final raw = res['data']?['data'] ?? res['data'] ?? [];
         final list = List<Map<String, dynamic>>.from(raw);
         if (list.isNotEmpty) {
-          setState(() {
-            _kecamatanList = list;
-            _loadingKec = false;
-          });
+          _kecamatanList = list;
           return;
         }
       }
@@ -167,10 +161,7 @@ class _StepLokasiState extends State<StepLokasi> {
         'nama': kNama,
       };
     }).toList();
-    setState(() {
-      _kecamatanList = fallbackList;
-      _loadingKec = false;
-    });
+    _kecamatanList = fallbackList;
   }
 
   void _zoomIn() {
@@ -774,88 +765,40 @@ class _StepLokasiState extends State<StepLokasi> {
           ),
 
           const SizedBox(height: 20),
-
-          // ── Dropdown Kecamatan (Aman di semua ukuran layar) ─────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Flexible(
-                child: Text(
-                  'Kecamatan (Kab. Jember)',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (widget.selectedKecamatanNama != null) ...[
-                const SizedBox(width: 8),
-                Flexible(
+          // Kecamatan terisi otomatis dari titik lokasi yang terdeteksi.
+          const Text(
+            'Kecamatan terdeteksi',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.location_city_outlined, color: Color(0xFF64748B), size: 18),
+                const SizedBox(width: 10),
+                Expanded(
                   child: Text(
-                    'Terpilih: Kec. ${widget.selectedKecamatanNama}',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFFE91E63)),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
+                    widget.selectedKecamatanNama == null
+                        ? 'Akan terisi setelah lokasi terdeteksi'
+                        : 'Kec. ${widget.selectedKecamatanNama}, Kab. Jember',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: widget.selectedKecamatanNama == null
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF334155),
+                    ),
                   ),
                 ),
               ],
-            ],
+            ),
           ),
-          const SizedBox(height: 8),
-          _loadingKec
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: CircularProgressIndicator(color: Color(0xFFE91E63), strokeWidth: 2),
-                  ),
-                )
-                : DropdownButtonFormField<int>(
-                  initialValue: widget.selectedKecamatanId,
-                  decoration: InputDecoration(
-                    hintText: 'Pilih kecamatan lokasi',
-                    hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: Color(0xFFE91E63)),
-                    ),
-                  ),
-                  isExpanded: true,
-                  items: _kecamatanList.map((kec) {
-                    return DropdownMenuItem<int>(
-                      value: kec['id'] as int,
-                      child: Text(
-                        'Kec. ${kec['nama']}',
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val == null) return;
-                    final kec = _kecamatanList.firstWhere((k) => k['id'] == val);
-                    final nama = kec['nama'] as String;
-                    widget.onKecamatanSelected(val, nama);
-
-                    // Pindahkan peta ke pusat kecamatan tersebut jika ada dalam daftar
-                    if (_jemberKecamatanCentroids.containsKey(nama)) {
-                      final point = _jemberKecamatanCentroids[nama]!;
-                      setState(() => _selectedPoint = point);
-                      _mapController.move(point, 15.0);
-                      widget.onCoordinateChanged?.call(point.latitude, point.longitude, 'Kec. $nama, Kab. Jember');
-                    }
-                  },
-                ),
-
           const SizedBox(height: 20),
 
           // ── Alamat Lokasi (Aman di semua ukuran layar) ─────────────────

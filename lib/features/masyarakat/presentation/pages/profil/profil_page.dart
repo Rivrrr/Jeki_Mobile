@@ -4,7 +4,6 @@ import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/core/services/storage_service.dart';
 import 'package:infrast/features/auth/data/auth_service.dart';
 import 'package:infrast/features/auth/presentation/screens/login_screen.dart';
-import 'package:infrast/features/masyarakat/data/laporan_service.dart';
 import 'package:infrast/features/masyarakat/presentation/pages/profil/edit_profile_page.dart';
 import 'package:infrast/features/masyarakat/presentation/pages/profil/security_page.dart';
 import 'package:infrast/features/masyarakat/presentation/pages/profil/notification_settings_page.dart';
@@ -20,7 +19,6 @@ class ProfilPage extends StatefulWidget {
 
 class _ProfilPageState extends State<ProfilPage> {
   Map<String, dynamic>? _userData;
-  Map<String, int> _stats = {'total': 0, 'process': 0, 'done': 0};
   bool _loading = true;
 
   @override
@@ -31,7 +29,7 @@ class _ProfilPageState extends State<ProfilPage> {
 
   Future<void> _loadAllData() async {
     setState(() => _loading = true);
-    await Future.wait([_loadUser(), _loadStats()]);
+    await _loadUser();
     if (mounted) setState(() => _loading = false);
   }
 
@@ -48,33 +46,6 @@ class _ProfilPageState extends State<ProfilPage> {
     } catch (_) {}
   }
 
-  Future<void> _loadStats() async {
-    final result = await LaporanService.fetchMyLaporan();
-    if (result['success'] == true) {
-      final raw =
-          result['data'] is Map && (result['data'] as Map).containsKey('data')
-          ? result['data']['data']
-          : result['data'];
-      final reports = (raw is List)
-          ? List<Map<String, dynamic>>.from(raw)
-          : <Map<String, dynamic>>[];
-
-      int total = reports.length;
-      int done = reports
-          .where(
-            (r) => r['status'] == 'selesai' || r['status'] == 'dikonfirmasi',
-          )
-          .length;
-      int process = total - done;
-
-      if (mounted) {
-        setState(
-          () => _stats = {'total': total, 'process': process, 'done': done},
-        );
-      }
-    }
-  }
-
   /// Bentuk URL foto profil absolut dari data user.
   ///
   /// Server mengirim `foto_profil_url` absolut, tetapi bila hanya path relatif
@@ -83,11 +54,10 @@ class _ProfilPageState extends State<ProfilPage> {
   String? _resolvePhotoUrl(Map<String, dynamic>? user) {
     if (user == null) return null;
     final full = user['foto_profil_url']?.toString();
-    if (full != null && full.startsWith('http')) return full;
-    final path = user['foto_profil']?.toString() ?? '';
-    if (path.isEmpty) return null;
-    final base = ApiConstants.baseUrl;
-    return '$base/media/${path.startsWith('/') ? path.substring(1) : path}';
+    if (full != null && full.isNotEmpty) {
+      return ApiConstants.resolveMediaUrl(full);
+    }
+    return ApiConstants.resolveMediaUrl(user['foto_profil']?.toString());
   }
 
   Future<void> _openEditProfile() async {
@@ -174,8 +144,6 @@ class _ProfilPageState extends State<ProfilPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildStatsSection(),
-                              const SizedBox(height: 28),
                               _buildMenuSection('Akun', [
                                 _buildMenuItem(
                                   icon: Icons.person_outline,
@@ -439,6 +407,7 @@ class _ProfilPageState extends State<ProfilPage> {
     if (photoUrl != null && photoUrl.isNotEmpty) {
       inner = Image.network(
         photoUrl,
+        key: ValueKey(photoUrl),
         width: radius * 2,
         height: radius * 2,
         fit: BoxFit.cover,
@@ -469,94 +438,6 @@ class _ProfilPageState extends State<ProfilPage> {
         ],
       ),
       child: ClipOval(child: SizedBox.expand(child: inner)),
-    );
-  }
-
-  Widget _buildStatsSection() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildStatItem(
-              'Total',
-              _stats['total']!,
-              Icons.assignment_outlined,
-              AppColors.primary,
-            ),
-          ),
-          _buildStatDivider(),
-          Expanded(
-            child: _buildStatItem(
-              'Proses',
-              _stats['process']!,
-              Icons.sync_alt_outlined,
-              AppColors.statusProcessing,
-            ),
-          ),
-          _buildStatDivider(),
-          Expanded(
-            child: _buildStatItem(
-              'Selesai',
-              _stats['done']!,
-              Icons.check_circle_outline,
-              AppColors.statusCompleted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatDivider() {
-    return Container(
-      width: 1,
-      height: 36,
-      color: AppColors.border.withValues(alpha: 0.7),
-    );
-  }
-
-  Widget _buildStatItem(String label, int value, IconData icon, Color color) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: color, size: 18),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value.toString(),
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11.5,
-            color: AppColors.textSecondary,
-          ),
-        ),
-      ],
     );
   }
 

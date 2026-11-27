@@ -1,10 +1,14 @@
+import 'dart:convert';
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:infrast/core/database/local_db_helper.dart';
 import 'package:infrast/core/services/geocoding_service.dart';
 import 'package:infrast/core/services/laporan_service.dart';
+import 'package:infrast/features/auth/data/verification_service.dart';
+import 'package:infrast/features/masyarakat/presentation/pages/profil/edit_profile_page.dart';
 import 'package:infrast/core/utils/foto_helper.dart';
 import 'package:infrast/features/masyarakat/presentation/pages/laporan/laporan_berhasil_page.dart';
 import 'package:infrast/features/masyarakat/presentation/widgets/laporan/step_kategori.dart';
@@ -66,7 +70,8 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
       if (perm == LocationPermission.denied) {
         perm = await Geolocator.requestPermission();
       }
-      if (perm == LocationPermission.whileInUse || perm == LocationPermission.always) {
+      if (perm == LocationPermission.whileInUse ||
+          perm == LocationPermission.always) {
         final pos = await Geolocator.getLastKnownPosition();
         if (pos != null && mounted) {
           setState(() {
@@ -77,18 +82,24 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
           // Otomatis lakukan reverse geocoding jika alamat masih kosong
           if (_alamatController.text.trim().isEmpty) {
             try {
-              final res = await GeocodingService.reverseGeocode(pos.latitude, pos.longitude);
+              final res = await GeocodingService.reverseGeocode(
+                pos.latitude,
+                pos.longitude,
+              );
               if (mounted) {
                 setState(() {
-                  if (_alamatController.text.trim().isEmpty && res.fullAddress.isNotEmpty) {
+                  if (_alamatController.text.trim().isEmpty &&
+                      res.fullAddress.isNotEmpty) {
                     _alamatController.text = res.fullAddress;
                   }
-                  if (_selectedKecamatanId == null && res.matchedKecamatanId != null) {
+                  if (_selectedKecamatanId == null &&
+                      res.matchedKecamatanId != null) {
                     _selectedKecamatanId = res.matchedKecamatanId;
                     _selectedKecamatanNama = res.matchedKecamatanNama;
                   }
                   if (res.matchedKecamatanNama != null) {
-                    _coordinateLabel = 'Kec. ${res.matchedKecamatanNama}, Kab. Jember';
+                    _coordinateLabel =
+                        'Kec. ${res.matchedKecamatanNama}, Kab. Jember';
                   }
                 });
               }
@@ -245,22 +256,70 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
                   ? '📸 Foto ke-$total berhasil diambil & diberi watermark WIB! (Syarat min. 3 foto terpenuhi ✓)'
                   : '📸 Foto ke-$total berhasil diambil & diberi watermark WIB! (Kurang $kurang foto lagi)',
             ),
-            backgroundColor: total >= 3 ? const Color(0xFF16A34A) : const Color(0xFFE91E63),
+            backgroundColor: total >= 3
+                ? const Color(0xFF16A34A)
+                : const Color(0xFFE91E63),
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
           ),
         );
       }
     } on PlatformException catch (pe) {
-      _showError('Kamera fisik tidak dapat diakses (${pe.message ?? pe.code}). Pastikan izin kamera telah diberikan pada perangkat.');
+      _showError(
+        'Kamera fisik tidak dapat diakses (${pe.message ?? pe.code}). Pastikan izin kamera telah diberikan pada perangkat.',
+      );
     } catch (e) {
       _showError('Gagal mengambil foto dari kamera: ${e.toString()}');
     }
   }
 
   Future<void> _submitLaporan() async {
+    if (_isSubmitting) return;
     if (!_isAgreed) {
       _showError('Anda harus menyetujui pernyataan kebenaran laporan');
+      return;
+    }
+    ProfileStatus? profileStatus;
+    try {
+      profileStatus = await VerificationService.profileStatus();
+    } catch (_) {
+      profileStatus = null;
+    }
+    if (!mounted) return;
+    if (profileStatus?.profilLengkap != true) {
+      final verificationFailed = profileStatus == null;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(
+            verificationFailed ? 'Gagal Memeriksa Profil' : 'Lengkapi Informasi Pribadi',
+          ),
+          content: Text(
+            verificationFailed
+                ? 'Status profil belum dapat diperiksa. Pastikan koneksi internet Anda stabil lalu coba lagi.'
+                : 'Sebelum membuat laporan, silakan lengkapi informasi pribadi Anda (Nama Lengkap, Nomor HP, Alamat, Jenis Kelamin, dan Tanggal Lahir) di halaman Edit Profil.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Nanti'),
+            ),
+            FilledButton(
+              onPressed: verificationFailed
+                  ? () => Navigator.pop(dialogContext)
+                  : () {
+                      Navigator.pop(dialogContext);
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const EditProfilePage(),
+                        ),
+                      );
+                    },
+              child: Text(verificationFailed ? 'Tutup' : 'Lengkapi Profil'),
+            ),
+          ],
+        ),
+      );
       return;
     }
 
@@ -285,7 +344,6 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
       );
 
       if (!mounted) return;
-      setState(() => _isSubmitting = false);
 
       if (result['success'] == true) {
         final nomor = _extractNomorLaporan(result);
@@ -299,37 +357,60 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
             ),
           ),
         );
+      } else if (result['queued'] == true) {
+        setState(() => _isSubmitting = false);
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) =>
+                const LaporanBerhasilScreen(nomorLaporan: 'Menunggu koneksi'),
+          ),
+        );
       } else {
+        if (result['isNetworkError'] == true) {
+          final saved = await _savePendingLaporan();
+          if (!mounted) return;
+          setState(() => _isSubmitting = false);
+          _showError(
+            saved
+                ? 'Koneksi terputus. Laporan tersimpan di perangkat dan akan dikirim ulang saat jaringan pulih.'
+                : 'Koneksi terputus dan laporan gagal disimpan. Periksa penyimpanan perangkat lalu coba lagi.',
+          );
+          return;
+        }
+        setState(() => _isSubmitting = false);
         final msg = result['message'] ?? 'Gagal mengirim laporan. Coba lagi.';
         _showError(msg);
       }
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
+      _showError('Gagal mengirim laporan: $e');
+    }
+  }
 
-      // OTOMATIS SIMPAN KE LOCAL JIKA GAGAL (Jaringan Lemah/Offline)
-      try {
-        final lokasiLengkap = [
-          _alamatController.text.trim(),
-          _detailController.text.trim(),
-        ].where((s) => s.isNotEmpty).join(' — ');
+  Future<bool> _savePendingLaporan() async {
+    try {
+      final lokasiLengkap = [
+        _alamatController.text.trim(),
+        _detailController.text.trim(),
+      ].where((s) => s.isNotEmpty).join(' — ');
 
-        await LocalDbHelper.instance.savePendingReport({
-          'judul': _judulOtomatis,
-          'kategori_id': _selectedKategoriId,
-          'kecamatan_id': _selectedKecamatanId,
-          'deskripsi': _deskripsiController.text.trim(),
-          'lokasi': lokasiLengkap,
-          'latitude': _latitude,
-          'longitude': _longitude,
-          'foto_paths': _photos.map((p) => p.path ?? p.name).join(','),
-          'created_at': DateTime.now().toIso8601String(),
-        });
-
-        _showError('Koneksi lemah. Laporan tersimpan otomatis di perangkat dan akan diunggah saat jaringan lancar.');
-      } catch (dbError) {
-        _showError('Terjadi kesalahan serius: ${e.toString()}');
-      }
+      await LocalDbHelper.instance.savePendingReport({
+        'judul': _judulOtomatis,
+        'kategori_id': _selectedKategoriId,
+        'kecamatan_id': _selectedKecamatanId,
+        'deskripsi': _deskripsiController.text.trim(),
+        'lokasi': lokasiLengkap,
+        'latitude': _latitude,
+        'longitude': _longitude,
+        // Base64 bytes let the pending queue survive temp-file cleanup and
+        // photos that do not have a filesystem path (e.g. web picker).
+        'foto_paths': _photos.map((p) => base64Encode(p.bytes)).join(','),
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -494,7 +575,6 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
                     StepLokasi(
                       alamatController: _alamatController,
                       detailController: _detailController,
-                      selectedKecamatanId: _selectedKecamatanId,
                       selectedKecamatanNama: _selectedKecamatanNama,
                       latitude: _latitude,
                       longitude: _longitude,
@@ -601,7 +681,8 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
                           backgroundColor: const Color(0xFFE91E63),
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           elevation: 4,
-                          shadowColor: const Color(0xFFE91E63).withValues(alpha: 0.5),
+                          shadowColor: const Color(0xFFE91E63)
+                              .withValues(alpha: 0.5),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -669,4 +750,3 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
     );
   }
 }
-
