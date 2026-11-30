@@ -41,8 +41,14 @@ class _MyLaporanPageState extends State<MyLaporanPage>
     _filterStatus = widget.initialStatus ?? 'semua';
 
     // Cari index tab yang sesuai dengan status awal
-    int initialIndex = _tabs.indexWhere((t) => t.$1 == _filterStatus).clamp(0, _tabs.length - 1);
-    _tabCtrl = TabController(length: _tabs.length, vsync: this, initialIndex: initialIndex);
+    int initialIndex = _tabs
+        .indexWhere((t) => t.$1 == _filterStatus)
+        .clamp(0, _tabs.length - 1);
+    _tabCtrl = TabController(
+      length: _tabs.length,
+      vsync: this,
+      initialIndex: initialIndex,
+    );
     _tabCtrl.addListener(_onTabChanged);
     _loadCurrentUserId();
     _loadLaporan();
@@ -173,7 +179,9 @@ class _MyLaporanPageState extends State<MyLaporanPage>
     return _allLaporan.where((l) {
       final s = _safeStr(l['status']).toLowerCase();
       if (status == 'selesai') return s == 'selesai' || s == 'dikonfirmasi';
-      if (status == 'diproses') return ['ditinjau', 'ditugaskan', 'dikerjakan'].contains(s);
+      if (status == 'diproses') {
+        return ['ditinjau', 'ditugaskan', 'dikerjakan'].contains(s);
+      }
       return s == status;
     }).length;
   }
@@ -407,7 +415,13 @@ class _MyLaporanPageState extends State<MyLaporanPage>
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        ShimmerWidget(width: 78, height: 78, shapeBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                        ShimmerWidget(
+                          width: 78,
+                          height: 78,
+                          shapeBorder: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -669,7 +683,7 @@ class _MyLaporanPageState extends State<MyLaporanPage>
                                 child: Icon(
                                   Icons.location_on_outlined,
                                   size: 13,
-                                  color: Color(0xFFE91E63),
+                                  color: AppColors.primary,
                                 ),
                               ),
                               const SizedBox(width: 4),
@@ -799,9 +813,9 @@ class _MyLaporanPageState extends State<MyLaporanPage>
 
   Widget _placeholderThumb() {
     return Container(
-      color: const Color(0xFFFCE4EC),
+      color: AppColors.pinkSoftBackground,
       child: const Center(
-        child: Icon(Icons.image_outlined, color: Color(0xFFE91E63), size: 28),
+        child: Icon(Icons.image_outlined, color: AppColors.primary, size: 28),
       ),
     );
   }
@@ -822,7 +836,7 @@ class _MyLaporanPageState extends State<MyLaporanPage>
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFCE4EC),
+                      color: AppColors.pinkSoftBackground,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
@@ -963,7 +977,7 @@ class _MyLaporanPageState extends State<MyLaporanPage>
     return switch (status) {
       'baru' => (
         const Color(0xFFE11D48),
-        const Color(0xFFFFF1F2),
+        AppColors.pinkSoftBackground,
         Icons.fiber_new_rounded,
       ),
       'ditinjau' => (

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:infrast/core/services/location_security_service.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/core/services/storage_service.dart';
@@ -140,6 +141,10 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
       // 3. Ambil posisi cepat (last known position)
       final lastPos = await Geolocator.getLastKnownPosition();
       if (lastPos != null && mounted) {
+        if (LocationSecurityService.isMocked(lastPos)) {
+          LocationSecurityService.showFakeGpsDialog(context);
+          return;
+        }
         final loc = LatLng(lastPos.latitude, lastPos.longitude);
         setState(() {
           _userLocation = loc;
@@ -157,6 +162,10 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
       );
 
       if (!mounted) return;
+      if (LocationSecurityService.isMocked(pos)) {
+        LocationSecurityService.showFakeGpsDialog(context);
+        return;
+      }
       final accurate = LatLng(pos.latitude, pos.longitude);
       setState(() {
         _userLocation = accurate;
@@ -178,6 +187,10 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
             ),
           ).listen((Position newPos) {
             if (mounted) {
+              if (LocationSecurityService.isMocked(newPos)) {
+                LocationSecurityService.showFakeGpsDialog(context);
+                return;
+              }
               final newLoc = LatLng(newPos.latitude, newPos.longitude);
 
               // Stabilitas: Hanya update state jika posisi benar-benar berubah signifikan
@@ -761,7 +774,7 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
                   _buildLegendItem(const Color(0xFFF59E0B), 'Menunggu'),
                   _buildLegendItem(const Color(0xFF3B82F6), 'Diproses'),
                   _buildLegendItem(const Color(0xFF10B981), 'Selesai'),
-                  _buildLegendItem(const Color(0xFFE91E63), 'Laporan Saya'),
+                  _buildLegendItem(AppColors.primary, 'Laporan Saya'),
                 ],
               ),
             ),
@@ -1015,7 +1028,7 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
                                   ),
                                   decoration: BoxDecoration(
                                     color: isMine
-                                        ? const Color(0xFFFCE4EC)
+                                        ? AppColors.pinkSoftBackground
                                         : const Color(0xFFF1F5F9),
                                     borderRadius: BorderRadius.circular(20),
                                   ),

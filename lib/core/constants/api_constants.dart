@@ -225,7 +225,7 @@ class ApiConstants {
     }
   }
 
-  /// Cari laptop/server di subnet yang sama dengan HP.
+  /// Bentuk alamat kandidat tanpa memindai seluruh subnet.
   static Future<List<String>> _physicalDeviceCandidates() async {
     final env = _configuredBaseUrl();
     final deviceIps = await _localLanIpv4s();
@@ -267,11 +267,6 @@ class ApiConstants {
 
       for (final host in priorityHosts) {
         if (host == ownOctet) continue;
-        urls.add(_urlForHost('$subnet.$host'));
-      }
-
-      for (var host = 1; host <= 254; host++) {
-        if (host == ownOctet || priorityHosts.contains(host)) continue;
         urls.add(_urlForHost('$subnet.$host'));
       }
     }

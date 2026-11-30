@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:infrast/core/services/api_client.dart';
 import 'package:infrast/core/services/offline_sync_service.dart';
 import 'package:infrast/core/services/storage_service.dart';
+import 'package:infrast/core/utils/foto_helper.dart';
 
 /// Service untuk mengelola tugas pelaksana via REST API.
 /// Di-adaptasi dari project pelaksana, menggunakan ApiClient infrast
@@ -79,17 +80,46 @@ class TugasService {
   static Future<Map<String, dynamic>> kirimTinjauan({
     required int tugasId,
     required String catatan,
-    String? bahanKebutuhan,
-    double? estimasiBiaya,
     String? estimasiWaktu,
-  }) => _post('/pelaksana/tugas/$tugasId/kirim-tinjauan', {
-    'catatan_tinjauan': catatan,
-    if (bahanKebutuhan != null && bahanKebutuhan.isNotEmpty)
-      'bahan_kebutuhan': bahanKebutuhan,
-    'estimasi_biaya': ?estimasiBiaya,
-    if (estimasiWaktu != null && estimasiWaktu.isNotEmpty)
-      'estimasi_waktu': estimasiWaktu,
-  });
+    required List<PhotoItem> fotoTinjauan,
+  }) async {
+    final token = await StorageService.getToken();
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse(
+        '${await _getBaseUrl()}/pelaksana/tugas/$tugasId/kirim-tinjauan',
+      ),
+    );
+    request.headers['Accept'] = 'application/json';
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    request.fields['catatan_tinjauan'] = catatan;
+    if (estimasiWaktu != null && estimasiWaktu.isNotEmpty) {
+      request.fields['estimasi_waktu'] = estimasiWaktu;
+    }
+    for (var i = 0; i < fotoTinjauan.length; i++) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'foto[]',
+          fotoTinjauan[i].bytes,
+          filename: fotoTinjauan[i].name,
+        ),
+      );
+    }
+    try {
+      final streamed = await request.send().timeout(
+        const Duration(seconds: 30),
+      );
+      return _parseRaw(await http.Response.fromStream(streamed));
+    } catch (_) {
+      return {
+        'success': false,
+        'isNetworkError': true,
+        'message': 'Hasil tinjauan belum dapat dikirim. Periksa koneksi internet Anda, lalu coba lagi.',
+      };
+    }
+  }
 
   /// Perbarui progress tugas dengan foto opsional.
   static Future<Map<String, dynamic>> updateProgress(
@@ -97,8 +127,15 @@ class TugasService {
     int persentase,
     String? catatan, {
     dynamic foto, // File?
+    Uint8List? fotoBytes,
+    String? fotoName,
+    List<Uint8List>? fotoBytesList,
+    List<String>? fotoNames,
   }) async {
-    if (foto == null) {
+    final fotoList =
+        fotoBytesList ?? (fotoBytes == null ? <Uint8List>[] : [fotoBytes]);
+    final hasBytes = fotoList.any((bytes) => bytes.isNotEmpty);
+    if (foto == null && !hasBytes) {
       final result = await _post('/pelaksana/tugas/$id/progress', {
         'persentase': persentase,
         if (catatan != null && catatan.isNotEmpty) 'catatan': catatan,
@@ -135,10 +172,26 @@ class TugasService {
       if (catatan != null && catatan.isNotEmpty) {
         req.fields['catatan'] = catatan;
       }
-      final file = foto as dynamic;
-      req.files.add(
-        await http.MultipartFile.fromPath('foto', file.path as String),
-      );
+      if (hasBytes) {
+        for (var i = 0; i < fotoList.length; i++) {
+          final bytes = fotoList[i];
+          if (bytes.isEmpty) continue;
+          req.files.add(
+            http.MultipartFile.fromBytes(
+              'foto[]',
+              bytes,
+              filename: (fotoNames != null && i < fotoNames.length)
+                  ? fotoNames[i]
+                  : (fotoName ?? 'progress_${id}_${i + 1}.jpg'),
+            ),
+          );
+        }
+      } else {
+        final file = foto as dynamic;
+        req.files.add(
+          await http.MultipartFile.fromPath('foto', file.path as String),
+        );
+      }
       final streamed = await req.send().timeout(const Duration(seconds: 20));
       final res = await http.Response.fromStream(streamed);
       return _parseRaw(res);

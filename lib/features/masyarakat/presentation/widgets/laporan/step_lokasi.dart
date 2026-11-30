@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:infrast/core/services/location_security_service.dart';
 import 'package:infrast/core/services/geocoding_service.dart';
 import 'package:infrast/core/services/laporan_service.dart';
+import 'package:infrast/core/constants/app_colors.dart';
 
 class StepLokasi extends StatefulWidget {
   final TextEditingController alamatController;
@@ -14,7 +17,8 @@ class StepLokasi extends StatefulWidget {
   final double? latitude;
   final double? longitude;
   final void Function(int id, String nama) onKecamatanSelected;
-  final void Function(double lat, double lng, String label)? onCoordinateChanged;
+  final void Function(double lat, double lng, String label)?
+  onCoordinateChanged;
 
   const StepLokasi({
     super.key,
@@ -48,6 +52,7 @@ class _StepLokasiState extends State<StepLokasi> {
   Timer? _searchDebounce;
   bool _isSearchingAddress = false;
   bool _isSelectingSuggestion = false;
+  int _reverseGeocodeRequestId = 0;
   List<GeocodingSuggestion> _addressSuggestions = [];
 
   // Koordinat perkiraan pusat tiap kecamatan di Kab. Jember (fallback offline)
@@ -94,7 +99,8 @@ class _StepLokasiState extends State<StepLokasi> {
       _hasUserLocation = true;
     } else if (widget.selectedKecamatanNama != null &&
         _jemberKecamatanCentroids.containsKey(widget.selectedKecamatanNama)) {
-      _selectedPoint = _jemberKecamatanCentroids[widget.selectedKecamatanNama!]!;
+      _selectedPoint =
+          _jemberKecamatanCentroids[widget.selectedKecamatanNama!]!;
     }
     _loadKecamatan();
 
@@ -108,7 +114,8 @@ class _StepLokasiState extends State<StepLokasi> {
 
     // Otomatis pusatkan titik ke posisi riil perangkat (device) saat form lokasi dibuka
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_hasUserLocation && (widget.latitude == null || widget.longitude == null)) {
+      if (!_hasUserLocation &&
+          (widget.latitude == null || widget.longitude == null)) {
         _handleSetCurrentLocation(isAuto: true);
       } else if (widget.alamatController.text.trim().isEmpty) {
         _reverseGeocode(_selectedPoint);
@@ -121,7 +128,8 @@ class _StepLokasiState extends State<StepLokasi> {
     super.didUpdateWidget(oldWidget);
     if (widget.latitude != null &&
         widget.longitude != null &&
-        (widget.latitude != oldWidget.latitude || widget.longitude != oldWidget.longitude)) {
+        (widget.latitude != oldWidget.latitude ||
+            widget.longitude != oldWidget.longitude)) {
       final newPoint = LatLng(widget.latitude!, widget.longitude!);
       _selectedPoint = newPoint;
       _hasUserLocation = true;
@@ -156,10 +164,7 @@ class _StepLokasiState extends State<StepLokasi> {
     if (!mounted) return;
     int idCounter = 1;
     final fallbackList = _jemberKecamatanCentroids.keys.map((kNama) {
-      return {
-        'id': idCounter++,
-        'nama': kNama,
-      };
+      return {'id': idCounter++, 'nama': kNama};
     }).toList();
     _kecamatanList = fallbackList;
   }
@@ -182,7 +187,11 @@ class _StepLokasiState extends State<StepLokasi> {
     setState(() {
       _isSatellite = !_isSatellite;
     });
-    _showSnackBar(_isSatellite ? 'Mode Peta Satelit Aktif' : 'Mode Peta Standar Google Aktif');
+    _showSnackBar(
+      _isSatellite
+          ? 'Mode Peta Satelit Aktif'
+          : 'Mode Peta Standar Google Aktif',
+    );
   }
 
   Future<void> _searchAddressSuggestions(String query) async {
@@ -259,21 +268,25 @@ class _StepLokasiState extends State<StepLokasi> {
 
     _mapController.move(selected, 17.0);
 
+    // Propagasikan titik terpilih terlepas dari hasil reverse geocoding.
+    widget.onCoordinateChanged?.call(
+      selected.latitude,
+      selected.longitude,
+      widget.selectedKecamatanNama != null
+          ? 'Kec. ${widget.selectedKecamatanNama}, Kab. Jember'
+          : 'Kab. Jember',
+    );
+    var reverseGeocodeSucceeded = false;
     try {
       await _reverseGeocode(selected);
-
-      widget.onCoordinateChanged?.call(
-        selected.latitude,
-        selected.longitude,
-        widget.selectedKecamatanNama != null
-            ? 'Kec. ${widget.selectedKecamatanNama}, Kab. Jember'
-            : 'Kab. Jember',
-      );
+      reverseGeocodeSucceeded = widget.alamatController.text.trim().isNotEmpty;
     } finally {
       _isSelectingSuggestion = false;
       if (mounted) {
         _alamatFocusNode.unfocus();
-        _showSnackBar('Alamat dipilih dan koordinat lokasi diperbarui.');
+        if (reverseGeocodeSucceeded) {
+          _showSnackBar('Lokasi dan alamat berhasil dipilih.');
+        }
       }
     }
   }
@@ -281,6 +294,7 @@ class _StepLokasiState extends State<StepLokasi> {
   /// Melakukan Reverse Geocoding via GeocodingService (Nominatim Zoom 17 + Photon Komoot + BigDataCloud)
   /// untuk menjamin nama jalan, nomor rumah, dan kecamatan selalu terisi dengan akurat.
   Future<void> _reverseGeocode(LatLng point) async {
+    final requestId = ++_reverseGeocodeRequestId;
     try {
       final result = await GeocodingService.reverseGeocode(
         point.latitude,
@@ -288,14 +302,14 @@ class _StepLokasiState extends State<StepLokasi> {
         availableKecamatans: _kecamatanList,
       );
 
-      if (!mounted) return;
+      if (!mounted || requestId != _reverseGeocodeRequestId) return;
 
       var fullAlamat = result.fullAddress;
 
       // Titik pusat Alun-Alun Jember jika pas di pusat kota
       final dCenter = math.sqrt(
         math.pow(point.latitude - jemberCenter.latitude, 2) +
-        math.pow(point.longitude - jemberCenter.longitude, 2),
+            math.pow(point.longitude - jemberCenter.longitude, 2),
       );
       if (dCenter < 0.005) {
         fullAlamat = 'Alun-Alun Jember, Jl. PB Sudirman';
@@ -311,8 +325,12 @@ class _StepLokasiState extends State<StepLokasi> {
         }
       }
 
-      if (result.matchedKecamatanId != null && result.matchedKecamatanNama != null) {
-        widget.onKecamatanSelected(result.matchedKecamatanId!, result.matchedKecamatanNama!);
+      if (result.matchedKecamatanId != null &&
+          result.matchedKecamatanNama != null) {
+        widget.onKecamatanSelected(
+          result.matchedKecamatanId!,
+          result.matchedKecamatanNama!,
+        );
       }
 
       if (fullAlamat.isNotEmpty) {
@@ -320,9 +338,20 @@ class _StepLokasiState extends State<StepLokasi> {
         setState(() {
           _detectedAddress = fullAlamat;
         });
+      } else {
+        _showSnackBar(
+          'Koordinat tersimpan, tetapi alamat tidak ditemukan. Isi alamat secara manual.',
+          isError: true,
+        );
       }
     } catch (e) {
       debugPrint('Reverse geocode error: $e');
+      if (mounted && requestId == _reverseGeocodeRequestId) {
+        _showSnackBar(
+          'Koordinat tersimpan, tetapi alamat gagal ditemukan. Isi alamat secara manual.',
+          isError: true,
+        );
+      }
     }
   }
 
@@ -334,7 +363,10 @@ class _StepLokasiState extends State<StepLokasi> {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         if (!isAuto && mounted) {
-          _showSnackBar('Layanan lokasi (GPS) belum aktif. Harap aktifkan GPS.', isError: true);
+          _showSnackBar(
+            'Layanan lokasi (GPS) belum aktif. Harap aktifkan GPS.',
+            isError: true,
+          );
         }
         setState(() => _isGettingLocation = false);
         return;
@@ -354,7 +386,10 @@ class _StepLokasiState extends State<StepLokasi> {
 
       if (permission == LocationPermission.deniedForever) {
         if (!isAuto && mounted) {
-          _showSnackBar('Izin lokasi ditolak permanen. Buka Pengaturan untuk mengaktifkannya.', isError: true);
+          _showSnackBar(
+            'Izin lokasi ditolak permanen. Buka Pengaturan untuk mengaktifkannya.',
+            isError: true,
+          );
         }
         setState(() => _isGettingLocation = false);
         return;
@@ -379,6 +414,15 @@ class _StepLokasiState extends State<StepLokasi> {
       } catch (_) {}
 
       if (position != null) {
+        // Blokir jika terdeteksi Fake GPS / Mock Location
+        if (LocationSecurityService.isMocked(position)) {
+          setState(() => _isGettingLocation = false);
+          if (mounted) {
+            await LocationSecurityService.showFakeGpsDialog(context);
+          }
+          return;
+        }
+
         final userPoint = LatLng(position.latitude, position.longitude);
 
         if (mounted) {
@@ -391,21 +435,29 @@ class _StepLokasiState extends State<StepLokasi> {
           _mapController.move(userPoint, 17.0);
         }
 
+        // Simpan titik GPS aktual sebelum reverse geocoding yang bisa gagal.
+        widget.onCoordinateChanged?.call(
+          userPoint.latitude,
+          userPoint.longitude,
+          widget.selectedKecamatanNama != null
+              ? 'Kec. ${widget.selectedKecamatanNama}, Kab. Jember'
+              : 'Kab. Jember',
+        );
+
         // Auto-isi alamat & kecamatan via reverse geocoding akurat
         await _reverseGeocode(userPoint);
 
-        final label = widget.selectedKecamatanNama != null
-            ? 'Kec. ${widget.selectedKecamatanNama}, Kab. Jember'
-            : 'Kab. Jember';
-
-        widget.onCoordinateChanged?.call(userPoint.latitude, userPoint.longitude, label);
-
         if (mounted && !isAuto) {
-          _showSnackBar('📍 Lokasi perangkat berhasil diset & alamat akurat terisi!');
+          _showSnackBar(
+            '📍 Lokasi perangkat berhasil diset & alamat akurat terisi!',
+          );
         }
       } else {
         if (!isAuto && mounted) {
-          _showSnackBar('Tidak dapat mendeteksi posisi perangkat.', isError: true);
+          _showSnackBar(
+            'Tidak dapat mendeteksi posisi perangkat.',
+            isError: true,
+          );
         }
       }
     } catch (e) {
@@ -420,15 +472,28 @@ class _StepLokasiState extends State<StepLokasi> {
   }
 
   void _onMapTapped(TapPosition _, LatLng point) {
-    // Hanya menggeser kamera, tidak mengubah lokasi marker/alamat
     _mapController.move(point, _mapController.camera.zoom);
+    setState(() => _selectedPoint = point);
+    widget.onCoordinateChanged?.call(
+      point.latitude,
+      point.longitude,
+      widget.selectedKecamatanNama != null
+          ? 'Kec. ${widget.selectedKecamatanNama}, Kab. Jember'
+          : 'Kab. Jember',
+    );
+    _reverseGeocode(point);
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-        backgroundColor: isError ? Colors.red.shade600 : const Color(0xFF16A34A),
+        content: Text(
+          message,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+        backgroundColor: isError
+            ? Colors.red.shade600
+            : const Color(0xFF16A34A),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         duration: const Duration(seconds: 3),
@@ -453,13 +518,19 @@ class _StepLokasiState extends State<StepLokasi> {
           // ── Peta Interaktif Standar Google Maps (Fokus Kabupaten Jember) ─────
           Listener(
             onPointerDown: (_) {
-              if (!_isInteractingWithMap) setState(() => _isInteractingWithMap = true);
+              if (!_isInteractingWithMap) {
+                setState(() => _isInteractingWithMap = true);
+              }
             },
             onPointerUp: (_) {
-              if (_isInteractingWithMap) setState(() => _isInteractingWithMap = false);
+              if (_isInteractingWithMap) {
+                setState(() => _isInteractingWithMap = false);
+              }
             },
             onPointerCancel: (_) {
-              if (_isInteractingWithMap) setState(() => _isInteractingWithMap = false);
+              if (_isInteractingWithMap) {
+                setState(() => _isInteractingWithMap = false);
+              }
             },
             child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
@@ -469,7 +540,10 @@ class _StepLokasiState extends State<StepLokasi> {
                 decoration: BoxDecoration(
                   color: const Color(0xFFE5E7EB),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFCBD5E1), width: 1.5),
+                  border: Border.all(
+                    color: const Color(0xFFCBD5E1),
+                    width: 1.5,
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.08),
@@ -521,7 +595,9 @@ class _StepLokasiState extends State<StepLokasi> {
                                       width: 14,
                                       height: 6,
                                       decoration: BoxDecoration(
-                                        color: Colors.black.withValues(alpha: 0.35),
+                                        color: Colors.black.withValues(
+                                          alpha: 0.35,
+                                        ),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                     ),
@@ -562,16 +638,30 @@ class _StepLokasiState extends State<StepLokasi> {
                           // Chip Koordinat Aktif
                           Expanded(
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.94),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
-                                boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                                border: Border.all(
+                                  color: const Color(0xFFE2E8F0),
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Colors.black12,
+                                    blurRadius: 4,
+                                  ),
+                                ],
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.gps_fixed, size: 13, color: Color(0xFF16A34A)),
+                                  const Icon(
+                                    Icons.gps_fixed,
+                                    size: 13,
+                                    color: Color(0xFF16A34A),
+                                  ),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
@@ -601,19 +691,28 @@ class _StepLokasiState extends State<StepLokasi> {
                               borderRadius: BorderRadius.circular(10),
                               onTap: _toggleMapType,
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 6,
+                                ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      _isSatellite ? Icons.map_rounded : Icons.satellite_alt_rounded,
+                                      _isSatellite
+                                          ? Icons.map_rounded
+                                          : Icons.satellite_alt_rounded,
                                       size: 15,
                                       color: const Color(0xFF1E293B),
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
                                       _isSatellite ? 'Peta' : 'Satelit',
-                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF1E293B),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -629,10 +728,15 @@ class _StepLokasiState extends State<StepLokasi> {
                             elevation: 3,
                             child: InkWell(
                               customBorder: const CircleBorder(),
-                              onTap: () => _handleSetCurrentLocation(isAuto: false),
+                              onTap: () =>
+                                  _handleSetCurrentLocation(isAuto: false),
                               child: const Padding(
                                 padding: EdgeInsets.all(7),
-                                child: Icon(Icons.my_location_rounded, size: 17, color: Color(0xFFE91E63)),
+                                child: Icon(
+                                  Icons.my_location_rounded,
+                                  size: 17,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ),
                           ),
@@ -649,7 +753,11 @@ class _StepLokasiState extends State<StepLokasi> {
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(10),
                           boxShadow: const [
-                            BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2)),
+                            BoxShadow(
+                              color: Colors.black26,
+                              blurRadius: 6,
+                              offset: Offset(0, 2),
+                            ),
                           ],
                         ),
                         child: Column(
@@ -659,24 +767,46 @@ class _StepLokasiState extends State<StepLokasi> {
                             Material(
                               color: Colors.transparent,
                               child: InkWell(
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(10),
+                                ),
                                 onTap: _zoomIn,
                                 child: const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                  child: Icon(Icons.add, size: 20, color: Color(0xFF334155)),
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  child: Icon(
+                                    Icons.add,
+                                    size: 20,
+                                    color: Color(0xFF334155),
+                                  ),
                                 ),
                               ),
                             ),
-                            Container(width: 28, height: 1, color: const Color(0xFFE2E8F0)),
+                            Container(
+                              width: 28,
+                              height: 1,
+                              color: const Color(0xFFE2E8F0),
+                            ),
                             // Tombol Zoom Out (-)
                             Material(
                               color: Colors.transparent,
                               child: InkWell(
-                                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
+                                borderRadius: const BorderRadius.vertical(
+                                  bottom: Radius.circular(10),
+                                ),
                                 onTap: _zoomOut,
                                 child: const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                  child: Icon(Icons.remove, size: 20, color: Color(0xFF334155)),
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  child: Icon(
+                                    Icons.remove,
+                                    size: 20,
+                                    color: Color(0xFF334155),
+                                  ),
                                 ),
                               ),
                             ),
@@ -691,11 +821,16 @@ class _StepLokasiState extends State<StepLokasi> {
                       left: 10,
                       right: 65,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.92),
                           borderRadius: BorderRadius.circular(6),
-                          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 3)],
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black12, blurRadius: 3),
+                          ],
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -703,16 +838,24 @@ class _StepLokasiState extends State<StepLokasi> {
                             Image.network(
                               'https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_92x30dp.png',
                               height: 12,
-                              errorBuilder: (context, error, stackTrace) => const Text(
-                                'Google Maps',
-                                style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF4285F4)),
-                              ),
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Text(
+                                    'Google Maps',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF4285F4),
+                                    ),
+                                  ),
                             ),
                             const SizedBox(width: 6),
                             const Expanded(
                               child: Text(
                                 '• Ketuk peta / cubit untuk zoom',
-                                style: TextStyle(fontSize: 9, color: Color(0xFF64748B)),
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  color: Color(0xFF64748B),
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -738,20 +881,31 @@ class _StepLokasiState extends State<StepLokasi> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
                     )
                   : const Icon(Icons.my_location_rounded, size: 19),
               label: Text(
-                _isGettingLocation ? 'Mendeteksi Posisi GPS...' : 'Set Lokasi Terkini (GPS)',
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, letterSpacing: 0.2),
+                _isGettingLocation
+                    ? 'Mendeteksi Posisi GPS...'
+                    : 'Set Lokasi Terkini (GPS)',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.2,
+                ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFE91E63),
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
                 elevation: 3,
-                shadowColor: const Color(0xFFE91E63).withValues(alpha: 0.35),
+                shadowColor: AppColors.primary.withValues(alpha: 0.35),
               ),
             ),
           ),
@@ -768,7 +922,11 @@ class _StepLokasiState extends State<StepLokasi> {
           // Kecamatan terisi otomatis dari titik lokasi yang terdeteksi.
           const Text(
             'Kecamatan terdeteksi',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1E293B),
+            ),
           ),
           const SizedBox(height: 8),
           Container(
@@ -781,7 +939,11 @@ class _StepLokasiState extends State<StepLokasi> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.location_city_outlined, color: Color(0xFF64748B), size: 18),
+                const Icon(
+                  Icons.location_city_outlined,
+                  color: Color(0xFF64748B),
+                  size: 18,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -808,7 +970,11 @@ class _StepLokasiState extends State<StepLokasi> {
               const Flexible(
                 child: Text(
                   'Alamat Lokasi',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1E293B),
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -819,12 +985,20 @@ class _StepLokasiState extends State<StepLokasi> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.check_circle, size: 12, color: Color(0xFF16A34A)),
+                      const Icon(
+                        Icons.check_circle,
+                        size: 12,
+                        color: Color(0xFF16A34A),
+                      ),
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
                           _detectedAddress!,
-                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF16A34A)),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF16A34A),
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -837,12 +1011,20 @@ class _StepLokasiState extends State<StepLokasi> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.check_circle, size: 12, color: Color(0xFF16A34A)),
+                      Icon(
+                        Icons.check_circle,
+                        size: 12,
+                        color: Color(0xFF16A34A),
+                      ),
                       SizedBox(width: 4),
                       Flexible(
                         child: Text(
                           'Auto-isi aktif',
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF16A34A)),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF16A34A),
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -860,7 +1042,10 @@ class _StepLokasiState extends State<StepLokasi> {
             onChanged: _onAlamatChanged,
             decoration: InputDecoration(
               hintText: 'Contoh: Jl. Kalimantan No. 37, Sumbersari',
-              hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+              hintStyle: const TextStyle(
+                color: Color(0xFF94A3B8),
+                fontSize: 13,
+              ),
               filled: true,
               fillColor: Colors.white,
               suffixIcon: _isSearchingAddress
@@ -872,11 +1057,24 @@ class _StepLokasiState extends State<StepLokasi> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                     )
-                  : const Icon(Icons.search_rounded, color: Color(0xFF64748B), size: 19),
+                  : const Icon(
+                      Icons.search_rounded,
+                      color: Color(0xFF64748B),
+                      size: 19,
+                    ),
               contentPadding: const EdgeInsets.all(16),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE91E63))),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: AppColors.primary),
+              ),
             ),
           ),
 
@@ -892,12 +1090,17 @@ class _StepLokasiState extends State<StepLokasi> {
                 itemCount: _addressSuggestions.length,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                separatorBuilder: (context, index) => const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                separatorBuilder: (context, index) =>
+                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
                 itemBuilder: (context, index) {
                   final suggestion = _addressSuggestions[index];
                   return ListTile(
                     dense: true,
-                    leading: const Icon(Icons.place_outlined, size: 18, color: Color(0xFFE91E63)),
+                    leading: const Icon(
+                      Icons.place_outlined,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
                     title: Text(
                       suggestion.shortAddress,
                       maxLines: 1,
@@ -912,7 +1115,10 @@ class _StepLokasiState extends State<StepLokasi> {
                       suggestion.displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF64748B),
+                      ),
                     ),
                     onTap: () => _selectAddressSuggestion(suggestion),
                   );
@@ -931,7 +1137,11 @@ class _StepLokasiState extends State<StepLokasi> {
           // ── Detail / Patokan Lokasi ─────────────────────────────────────
           const Text(
             'Detail / Patokan Lokasi',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1E293B),
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -939,13 +1149,25 @@ class _StepLokasiState extends State<StepLokasi> {
             maxLines: 2,
             decoration: InputDecoration(
               hintText: 'Contoh: Depan Masjid Al-Huda, dekat pertigaan',
-              hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+              hintStyle: const TextStyle(
+                color: Color(0xFF94A3B8),
+                fontSize: 13,
+              ),
               filled: true,
               fillColor: Colors.white,
               contentPadding: const EdgeInsets.all(16),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFE91E63))),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: AppColors.primary),
+              ),
             ),
           ),
           const Padding(

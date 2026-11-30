@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+import 'package:infrast/core/constants/app_colors.dart';
 
 /// Dialog untuk memberikan rating dan ulasan setelah laporan selesai diperbaiki.
 class RatingDialog extends StatefulWidget {
@@ -7,9 +8,9 @@ class RatingDialog extends StatefulWidget {
   final Function(double rating, String comment) onSubmitted;
 
   const RatingDialog({
-    super.key, 
-    required this.laporanNomor, 
-    required this.onSubmitted
+    super.key,
+    required this.laporanNomor,
+    required this.onSubmitted,
   });
 
   @override
@@ -52,10 +53,8 @@ class _RatingDialogState extends State<RatingDialog> {
               allowHalfRating: true,
               itemCount: 5,
               itemPadding: const EdgeInsets.symmetric(horizontal: 4.0),
-              itemBuilder: (context, _) => const Icon(
-                Icons.star,
-                color: Colors.amber,
-              ),
+              itemBuilder: (context, _) =>
+                  const Icon(Icons.star, color: Colors.amber),
               onRatingUpdate: (rating) {
                 setState(() {
                   _rating = rating;
@@ -73,7 +72,10 @@ class _RatingDialogState extends State<RatingDialog> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFFE91E63), width: 2),
+                  borderSide: const BorderSide(
+                    color: AppColors.primary,
+                    width: 2,
+                  ),
                 ),
               ),
             ),
@@ -87,9 +89,11 @@ class _RatingDialogState extends State<RatingDialog> {
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFE91E63),
+            backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
           onPressed: () {
             widget.onSubmitted(_rating, _commentController.text.trim());

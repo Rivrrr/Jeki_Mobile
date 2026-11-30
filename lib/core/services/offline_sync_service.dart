@@ -18,6 +18,8 @@ class OfflineSyncService {
 
   static Timer? _timer;
   static bool _running = false;
+  static bool _unsupportedPlatform = false;
+  static bool _unsupportedPlatformLogged = false;
 
   /// Berapa kali satu entri dicoba sebelum dibuang (mis. ditolak server).
   static const int maxAttempts = 5;
@@ -39,6 +41,18 @@ class OfflineSyncService {
 
   /// Kirim seluruh antrean. Mengembalikan jumlah entri yang berhasil.
   static Future<int> syncNow() async {
+    // SQLite's sqflite implementation is only available on native platforms.
+    // Offline outbox synchronization is currently disabled on web.
+    if (kIsWeb) {
+      if (!_unsupportedPlatformLogged) {
+        _unsupportedPlatformLogged = true;
+        debugPrint(
+          'Sinkronisasi offline dinonaktifkan: SQLite sqflite tidak tersedia di Web.',
+        );
+      }
+      return 0;
+    }
+    if (_unsupportedPlatform) return 0;
     if (_running) return 0;
     _running = true;
     var sent = 0;
@@ -55,6 +69,13 @@ class OfflineSyncService {
         if (ok) sent++;
       }
     } catch (e) {
+      if (e.toString().contains('databaseFactory not initialized')) {
+        _unsupportedPlatform = true;
+        debugPrint(
+          'Sinkronisasi offline dinonaktifkan: SQLite tidak tersedia di platform ini.',
+        );
+        return 0;
+      }
       debugPrint('Sinkronisasi offline terhenti: $e');
     } finally {
       _running = false;
@@ -126,6 +147,7 @@ class OfflineSyncService {
   }
 
   static Future<void> _cleanupFiles(Map<String, dynamic> item) async {
+    if (kIsWeb) return;
     final ref = item['data_ref'] as String?;
     if (ref == null || ref.isEmpty) return;
     for (final path in ref.split(',')) {

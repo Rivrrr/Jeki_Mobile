@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:infrast/core/services/laporan_service.dart';
+import 'package:infrast/core/constants/app_colors.dart';
 
 class StepKategori extends StatefulWidget {
   final int? selectedKategoriId;
@@ -65,7 +66,7 @@ class _StepKategoriState extends State<StepKategori> {
           'nama': 'Jalan Berlubang atau Rusak',
           'deskripsi': 'Kerusakan aspal jalan, jalan berlubang, retakan, amblas, atau bergelombang.',
           'emoji': '🛣️',
-          'iconBg': const Color(0xFFFCE4EC),
+          'iconBg': AppColors.pinkSoftBackground,
         },
         {
           'id': jembatanId,
@@ -83,7 +84,7 @@ class _StepKategoriState extends State<StepKategori> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Center(
-        child: CircularProgressIndicator(color: Color(0xFFE91E63)),
+        child: CircularProgressIndicator(color: AppColors.primary),
       );
     }
 
@@ -104,9 +105,11 @@ class _StepKategoriState extends State<StepKategori> {
             final emoji = kat['emoji'] as String;
             final iconBg = kat['iconBg'] as Color;
 
-            final isSelected = widget.selectedKategoriId == id ||
+            final isSelected =
+                widget.selectedKategoriId == id ||
                 (widget.selectedKategoriNama != null &&
-                    widget.selectedKategoriNama!.toLowerCase() == nama.toLowerCase());
+                    widget.selectedKategoriNama!.toLowerCase() ==
+                        nama.toLowerCase());
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 16),
@@ -117,16 +120,20 @@ class _StepKategoriState extends State<StepKategori> {
                   duration: const Duration(milliseconds: 200),
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFFFFF1F2) : Colors.white,
+                    color: isSelected
+                        ? AppColors.pinkSoftBackground
+                        : Colors.white,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isSelected ? const Color(0xFFE91E63) : const Color(0xFFE2E8F0),
+                      color: isSelected
+                          ? AppColors.primary
+                          : const Color(0xFFE2E8F0),
                       width: isSelected ? 2 : 1.2,
                     ),
                     boxShadow: [
                       BoxShadow(
                         color: isSelected
-                            ? const Color(0xFFE91E63).withValues(alpha: 0.15)
+                            ? AppColors.primary.withValues(alpha: 0.15)
                             : Colors.black.withValues(alpha: 0.03),
                         blurRadius: 14,
                         offset: const Offset(0, 4),
@@ -163,7 +170,7 @@ class _StepKategoriState extends State<StepKategori> {
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
                                 color: isSelected
-                                    ? const Color(0xFFE91E63)
+                                    ? AppColors.primary
                                     : const Color(0xFF1E293B),
                               ),
                             ),
@@ -190,10 +197,12 @@ class _StepKategoriState extends State<StepKategori> {
                         height: 26,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: isSelected ? const Color(0xFFE91E63) : Colors.transparent,
+                          color: isSelected
+                              ? AppColors.primary
+                              : Colors.transparent,
                           border: Border.all(
                             color: isSelected
-                                ? const Color(0xFFE91E63)
+                                ? AppColors.primary
                                 : const Color(0xFFCBD5E1),
                             width: 2,
                           ),

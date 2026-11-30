@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:infrast/core/services/geocoding_service.dart';
+import 'package:infrast/core/services/location_security_service.dart';
 import 'package:infrast/core/utils/foto_helper.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -32,6 +33,7 @@ class _GPSCameraScreenState extends State<GPSCameraScreen> {
   String _displayAddress = 'Mencari lokasi...';
   DateTime _currentTime = DateTime.now();
   Timer? _timer;
+  StreamSubscription<Position>? _positionSub;
   bool _isCapturing = false;
   String? _cameraError;
 
@@ -126,13 +128,17 @@ class _GPSCameraScreenState extends State<GPSCameraScreen> {
         permission = await Geolocator.requestPermission();
       }
 
-      Geolocator.getPositionStream(
+      _positionSub = Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.best,
           distanceFilter: 15,
         ),
       ).listen((Position position) {
         if (mounted) {
+          if (LocationSecurityService.isMocked(position)) {
+            LocationSecurityService.showFakeGpsDialog(context);
+            return;
+          }
           setState(() {
             _currentPosition = position;
           });
@@ -146,6 +152,17 @@ class _GPSCameraScreenState extends State<GPSCameraScreen> {
 
   Future<void> _takePicture() async {
     if (_controller == null || !_controller!.value.isInitialized || _isCapturing) return;
+
+    // Blokir jika Fake GPS terdeteksi
+    if (LocationSecurityService.isMocked(_currentPosition)) {
+      if (mounted) {
+        await LocationSecurityService.showFakeGpsDialog(context);
+      }
+      return;
+    }
+
+    final isLocationReal = await LocationSecurityService.verifyRealLocation(context);
+    if (!isLocationReal) return;
 
     setState(() => _isCapturing = true);
 
@@ -193,6 +210,7 @@ class _GPSCameraScreenState extends State<GPSCameraScreen> {
 
   @override
   void dispose() {
+    _positionSub?.cancel();
     _controller?.dispose();
     _timer?.cancel();
     super.dispose();

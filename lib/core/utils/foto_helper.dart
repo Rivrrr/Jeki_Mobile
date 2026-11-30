@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/features/masyarakat/presentation/pages/laporan/gps_camera_page.dart';
 import 'package:flutter/services.dart';
+
 import 'dart:io' show File, Platform, Process;
 import 'dart:math';
 import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -42,11 +45,29 @@ class FotoHelper {
   static String formatWibDateTime(DateTime dateTimeUtc) {
     final wib = dateTimeUtc.toUtc().add(const Duration(hours: 7));
     const months = [
-      '', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      '',
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
     ];
     const days = [
-      '', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'
+      '',
+      'Senin',
+      'Selasa',
+      'Rabu',
+      'Kamis',
+      'Jumat',
+      'Sabtu',
+      'Minggu',
     ];
 
     final dayName = days[wib.weekday];
@@ -100,8 +121,13 @@ class FotoHelper {
       tempFrame.image.dispose();
 
       if (origWidth > 1920 || origHeight > 1920) {
-        final targetW = origWidth >= origHeight ? 1920 : (origWidth * 1920 / origHeight).round();
-        codec = await ui.instantiateImageCodec(imageBytes, targetWidth: targetW);
+        final targetW = origWidth >= origHeight
+            ? 1920
+            : (origWidth * 1920 / origHeight).round();
+        codec = await ui.instantiateImageCodec(
+          imageBytes,
+          targetWidth: targetW,
+        );
       } else {
         codec = await ui.instantiateImageCodec(imageBytes);
       }
@@ -156,7 +182,12 @@ class FotoHelper {
       // 3. Ukuran watermark proporsional terhadap resolusi foto
       final baseFontSize = (width * 0.025).clamp(16.0, 48.0);
       final bannerHeight = (baseFontSize * 4.6).clamp(84.0, 240.0);
-      final bannerRect = Rect.fromLTWH(0, height - bannerHeight, width, bannerHeight);
+      final bannerRect = Rect.fromLTWH(
+        0,
+        height - bannerHeight,
+        width,
+        bannerHeight,
+      );
 
       // Gambar latar belakang banner gradasi gelap elegan agar teks selalu terbaca kontras
       final gradientPaint = Paint()
@@ -174,7 +205,7 @@ class FotoHelper {
 
       // Garis aksen merah muda (Brand Jeki) di sisi kiri teks
       final accentPaint = Paint()
-        ..color = const Color(0xFFE91E63)
+        ..color = AppColors.primary
         ..strokeWidth = (width * 0.005).clamp(3.0, 7.0);
       canvas.drawLine(
         Offset(width * 0.035, height - bannerHeight + (bannerHeight * 0.16)),
@@ -186,53 +217,56 @@ class FotoHelper {
       double currentY = height - bannerHeight + (bannerHeight * 0.14);
 
       // Baris 1: Header Tag Resmi
-      final headerBuilder = ui.ParagraphBuilder(
-        ui.ParagraphStyle(
-          textAlign: TextAlign.left,
-          fontSize: baseFontSize * 0.82,
-          fontWeight: FontWeight.bold,
-          maxLines: 1,
-        ),
-      )
-        ..pushStyle(ui.TextStyle(color: const Color(0xFFFF80AB)))
-        ..addText('JEKI INFRASTRUKTUR • BUKTI LAPORAN ASLI');
+      final headerBuilder =
+          ui.ParagraphBuilder(
+              ui.ParagraphStyle(
+                textAlign: TextAlign.left,
+                fontSize: baseFontSize * 0.82,
+                fontWeight: FontWeight.bold,
+                maxLines: 1,
+              ),
+            )
+            ..pushStyle(ui.TextStyle(color: const Color(0xFFFF80AB)))
+            ..addText('JEKI INFRASTRUKTUR • BUKTI LAPORAN ASLI');
       final headerParagraph = headerBuilder.build()
         ..layout(ui.ParagraphConstraints(width: width * 0.92));
       canvas.drawParagraph(headerParagraph, Offset(textLeft, currentY));
       currentY += headerParagraph.height + (baseFontSize * 0.22);
 
       // Baris 2: Koordinat GPS & Waktu WIB
-      final metaBuilder = ui.ParagraphBuilder(
-        ui.ParagraphStyle(
-          textAlign: TextAlign.left,
-          fontSize: baseFontSize,
-          fontWeight: FontWeight.w600,
-          maxLines: 1,
-        ),
-      )
-        ..pushStyle(ui.TextStyle(color: const Color(0xFF86EFAC)))
-        ..addText('📍 $coordStr')
-        ..pushStyle(ui.TextStyle(color: Colors.white70))
-        ..addText('   |   ')
-        ..pushStyle(ui.TextStyle(color: const Color(0xFFFDE047)))
-        ..addText('🕒 $dateWibStr');
+      final metaBuilder =
+          ui.ParagraphBuilder(
+              ui.ParagraphStyle(
+                textAlign: TextAlign.left,
+                fontSize: baseFontSize,
+                fontWeight: FontWeight.w600,
+                maxLines: 1,
+              ),
+            )
+            ..pushStyle(ui.TextStyle(color: const Color(0xFF86EFAC)))
+            ..addText('📍 $coordStr')
+            ..pushStyle(ui.TextStyle(color: Colors.white70))
+            ..addText('   |   ')
+            ..pushStyle(ui.TextStyle(color: const Color(0xFFFDE047)))
+            ..addText('🕒 $dateWibStr');
       final metaParagraph = metaBuilder.build()
         ..layout(ui.ParagraphConstraints(width: width * 0.92));
       canvas.drawParagraph(metaParagraph, Offset(textLeft, currentY));
       currentY += metaParagraph.height + (baseFontSize * 0.22);
 
       // Baris 3: Alamat Jalan / Titik Wilayah
-      final locBuilder = ui.ParagraphBuilder(
-        ui.ParagraphStyle(
-          textAlign: TextAlign.left,
-          fontSize: baseFontSize * 0.92,
-          fontWeight: FontWeight.normal,
-          maxLines: 1,
-          ellipsis: '...',
-        ),
-      )
-        ..pushStyle(ui.TextStyle(color: Colors.white))
-        ..addText('🏢 $locText');
+      final locBuilder =
+          ui.ParagraphBuilder(
+              ui.ParagraphStyle(
+                textAlign: TextAlign.left,
+                fontSize: baseFontSize * 0.92,
+                fontWeight: FontWeight.normal,
+                maxLines: 1,
+                ellipsis: '...',
+              ),
+            )
+            ..pushStyle(ui.TextStyle(color: Colors.white))
+            ..addText('🏢 $locText');
       final locParagraph = locBuilder.build()
         ..layout(ui.ParagraphConstraints(width: width * 0.92));
       canvas.drawParagraph(locParagraph, Offset(textLeft, currentY));
@@ -240,7 +274,9 @@ class FotoHelper {
       // 4. Render canvas dan kompresi otomatis ke format JPEG berkualitas tinggi namun ringan
       final picture = recorder.endRecording();
       final finalImage = await picture.toImage(image.width, image.height);
-      final byteData = await finalImage.toByteData(format: ui.ImageByteFormat.png);
+      final byteData = await finalImage.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
       final renderedBytes = byteData!.buffer.asUint8List();
 
       return await compressImageBytes(renderedBytes, quality: 78);
@@ -250,13 +286,18 @@ class FotoHelper {
   }
 
   /// Mengompresi gambar dan menyimpannya ke penyimpanan lokal perangkat (cache temp).
-  static Future<({Uint8List bytes, String? path})> _compressAndSave(Uint8List bytes, String fileName) async {
+  static Future<({Uint8List bytes, String? path})> _compressAndSave(
+    Uint8List bytes,
+    String fileName,
+  ) async {
     final compressedBytes = await compressImageBytes(bytes, quality: 78);
     if (kIsWeb) return (bytes: compressedBytes, path: null);
 
     try {
       final tempDir = await getTemporaryDirectory();
-      final fixedName = fileName.endsWith('.png') ? fileName.replaceAll('.png', '.jpg') : fileName;
+      final fixedName = fileName.endsWith('.png')
+          ? fileName.replaceAll('.png', '.jpg')
+          : fileName;
       final path = '${tempDir.path}/$fixedName';
       final file = File(path);
       await file.writeAsBytes(compressedBytes);
@@ -278,17 +319,14 @@ class FotoHelper {
     String? alamatJalan,
     String? kecamatanNama,
   }) async {
-    // Jika koordinat belum disediakan, buat koordinat realistis wilayah Jember/kecamatan
-    double lat = latitude ?? 0.0;
-    double lng = longitude ?? 0.0;
-    String locLabel = locationLabel ?? '';
-
-    if (latitude == null || longitude == null || (lat == 0.0 && lng == 0.0)) {
-      final generated = generateJemberCoordinate(kecamatanNama: kecamatanNama);
-      lat = generated['latitude'] as double;
-      lng = generated['longitude'] as double;
-      locLabel = generated['label'] as String;
+    if (latitude == null || longitude == null) {
+      throw ArgumentError(
+        'Koordinat lokasi wajib tersedia untuk watermark foto.',
+      );
     }
+    final lat = latitude;
+    final lng = longitude;
+    String locLabel = locationLabel ?? '';
 
     if (kIsWeb) {
       // Web fallback to ImagePicker
@@ -377,7 +415,9 @@ class FotoHelper {
   }
 
   /// Menghasilkan koordinat GPS realistis di wilayah Kabupaten Jember jika GPS belum lock.
-  static Map<String, dynamic> generateJemberCoordinate({String? kecamatanNama}) {
+  static Map<String, dynamic> generateJemberCoordinate({
+    String? kecamatanNama,
+  }) {
     final latOffset = (_random.nextDouble() - 0.5) * 0.016;
     final lngOffset = (_random.nextDouble() - 0.5) * 0.016;
 

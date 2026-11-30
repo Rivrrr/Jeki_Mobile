@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:infrast/core/utils/foto_helper.dart';
+import 'package:infrast/core/constants/app_colors.dart';
 
 class StepKonfirmasi extends StatelessWidget {
   final String reportId;
@@ -38,12 +39,23 @@ class StepKonfirmasi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const months = [
-      '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-      'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'
+      '',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agt',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
     ];
     final now = DateTime.now();
     final dateStr = '${now.day} ${months[now.month]} ${now.year}';
-    
+
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 24),
@@ -52,13 +64,10 @@ class StepKonfirmasi extends StatelessWidget {
         children: [
           const Text(
             'Pastikan semua informasi sudah benar sebelum dikirim',
-            style: TextStyle(
-              fontSize: 13,
-              color: Color(0xFF64748B),
-            ),
+            style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
           ),
           const SizedBox(height: 24),
-          
+
           // Summary Card
           Container(
             decoration: BoxDecoration(
@@ -70,7 +79,7 @@ class StepKonfirmasi extends StatelessWidget {
                   color: Colors.black.withValues(alpha: 0.02),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
-                )
+                ),
               ],
             ),
             child: Column(
@@ -102,7 +111,11 @@ class StepKonfirmasi extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 6),
                     child: Row(
                       children: [
-                        const Icon(Icons.my_location, size: 16, color: Color(0xFF16A34A)),
+                        const Icon(
+                          Icons.my_location,
+                          size: 16,
+                          color: Color(0xFF16A34A),
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -117,7 +130,10 @@ class StepKonfirmasi extends StatelessWidget {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFDCFCE7),
                             borderRadius: BorderRadius.circular(6),
@@ -155,10 +171,7 @@ class StepKonfirmasi extends StatelessWidget {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.memory(
-                            p.bytes,
-                            fit: BoxFit.cover,
-                          ),
+                          child: Image.memory(p.bytes, fit: BoxFit.cover),
                         ),
                       );
                     }).toList(),
@@ -174,9 +187,9 @@ class StepKonfirmasi extends StatelessWidget {
               ],
             ),
           ),
-          
+
           const SizedBox(height: 24),
-          
+
           // Report ID Card
           Container(
             padding: const EdgeInsets.all(16),
@@ -190,10 +203,14 @@ class StepKonfirmasi extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFCE4EC),
+                    color: AppColors.pinkSoftBackground,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.assignment_outlined, color: Color(0xFFE91E63), size: 20),
+                  child: const Icon(
+                    Icons.assignment_outlined,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -213,7 +230,7 @@ class StepKonfirmasi extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFFE91E63),
+                          color: AppColors.primary,
                         ),
                       ),
                     ],
@@ -230,9 +247,9 @@ class StepKonfirmasi extends StatelessWidget {
               ],
             ),
           ),
-          
+
           const SizedBox(height: 24),
-          
+
           // Agreement Checkbox
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,7 +260,7 @@ class StepKonfirmasi extends StatelessWidget {
                 child: Checkbox(
                   value: isAgreed,
                   onChanged: onAgreeChanged,
-                  activeColor: const Color(0xFFE91E63),
+                  activeColor: AppColors.primary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(6),
                   ),
@@ -263,13 +280,13 @@ class StepKonfirmasi extends StatelessWidget {
               ),
             ],
           ),
-          
+
           const SizedBox(height: 32),
         ],
       ),
     );
   }
-  
+
   Widget _buildSummaryRow({
     required String label,
     required String value,
@@ -327,7 +344,7 @@ class StepKonfirmasi extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFFFCE4EC),
+                color: AppColors.pinkSoftBackground,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Text(
@@ -335,7 +352,7 @@ class StepKonfirmasi extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFFE91E63),
+                  color: AppColors.primary,
                 ),
               ),
             ),

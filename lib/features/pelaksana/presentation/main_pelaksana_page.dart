@@ -25,32 +25,32 @@ class _MainPelaksanaPageState extends State<MainPelaksanaPage> {
   Widget build(BuildContext context) {
     // List dibuat di dalam build() agar callback selalu update
     final List<Widget> pages = [
-      PelaksanaHomePage(
-        onOpenLaporan: () => _onSwitchTab(1),
-      ),
+      PelaksanaHomePage(onOpenLaporan: () => _onSwitchTab(1)),
       const TugasListScreen(),
-      const RiwayatScreen(), 
+      const RiwayatScreen(),
       const ProfilScreen(), // UBAH: Placeholder diganti ProfilScreen
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
-      ),
+      body: IndexedStack(index: _currentIndex, children: pages),
       bottomNavigationBar: BottomAppBar(
         color: Colors.white,
         elevation: 20,
         child: SizedBox(
-          height: 60,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildNavItem(Icons.home_rounded, 'Beranda', 0),
-              _buildNavItem(Icons.assignment_outlined, 'Laporan', 1),
-              _buildNavItem(Icons.history_rounded, 'Riwayat', 2),
-              _buildNavItem(Icons.person_outline, 'Profil', 3),
-            ],
+          height: 64,
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).padding.bottom > 0 ? 4 : 0,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildNavItem(Icons.home_rounded, 'Beranda', 0),
+                _buildNavItem(Icons.assignment_outlined, 'Laporan', 1),
+                _buildNavItem(Icons.history_rounded, 'Riwayat', 2),
+                _buildNavItem(Icons.person_outline, 'Profil', 3),
+              ],
+            ),
           ),
         ),
       ),

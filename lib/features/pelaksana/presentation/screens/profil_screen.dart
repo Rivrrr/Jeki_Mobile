@@ -18,8 +18,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
   Map<String, dynamic>? _roleData;
   Map<String, dynamic> _stats = const {};
   bool _isLoading = true;
-  bool _isSynced = false;
-  DateTime? _lastSync;
 
   @override
   void initState() {
@@ -49,7 +47,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
     Map<String, dynamic>? freshUser = _user;
     Map<String, dynamic>? freshRoleData = _roleData;
-    bool synced = false;
 
     if (userRes['success'] == true && userRes['data'] is Map) {
       final payload = Map<String, dynamic>.from(userRes['data'] as Map);
@@ -59,7 +56,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
       if (payload['role_data'] is Map) {
         freshRoleData = Map<String, dynamic>.from(payload['role_data'] as Map);
       }
-      synced = true;
     }
 
     Map<String, dynamic> freshStats = _stats;
@@ -67,15 +63,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
       final raw = statsRes['data'] as Map;
       final inner = raw['data'] is Map ? raw['data'] as Map : raw;
       freshStats = Map<String, dynamic>.from(inner);
-      synced = true;
     }
 
     setState(() {
       _user = freshUser;
       _roleData = freshRoleData;
       _stats = freshStats;
-      _isSynced = synced;
-      if (synced) _lastSync = DateTime.now();
+
       _isLoading = false;
     });
   }
@@ -97,12 +91,16 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   String _formatWilayahTugas() {
-    final wilayahKoordinasi =
-        _cleanText(_roleData?['wilayah_koordinasi'], fallback: '');
+    final wilayahKoordinasi = _cleanText(
+      _roleData?['wilayah_koordinasi'],
+      fallback: '',
+    );
     if (wilayahKoordinasi.isNotEmpty) return wilayahKoordinasi;
 
-    final kecamatanNama =
-        _cleanText(_roleData?['kecamatan']?['nama'], fallback: '');
+    final kecamatanNama = _cleanText(
+      _roleData?['kecamatan']?['nama'],
+      fallback: '',
+    );
     if (kecamatanNama.isNotEmpty) return 'Kec. $kecamatanNama';
 
     return 'Kabupaten Jember';
@@ -141,154 +139,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
     return '${parsed.day} ${bulan[parsed.month - 1]} ${parsed.year}';
   }
 
-  String _formatSyncTime() {
-    if (_lastSync == null) return 'Sinkronisasi: Data tersimpan lokal';
-    final hh = _lastSync!.hour.toString().padLeft(2, '0');
-    final mm = _lastSync!.minute.toString().padLeft(2, '0');
-    return 'Sinkronisasi: Hari ini $hh:$mm';
-  }
-
   int _toInt(dynamic value) {
     if (value is int) return value;
     if (value is num) return value.toInt();
     return int.tryParse(value?.toString() ?? '') ?? 0;
-  }
-
-  // ── LOGIC: Pusat Bantuan Modal ──────────────────────────────────────────
-  void _showPusatBantuan() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              'Pusat Bantuan & Kontak Operasional',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Hubungi admin operasional jika terdapat kendala penugasan, data akun, atau sinkronisasi lapangan.',
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 18),
-            _buildHelpContactItem(
-              icon: Icons.support_agent_rounded,
-              title: 'Posko Operasional JEKI (24 Jam)',
-              subtitle: '(0331) 485-210 • Siaga Darurat Infrastruktur',
-            ),
-            const SizedBox(height: 12),
-            _buildHelpContactItem(
-              icon: Icons.chat_outlined,
-              title: 'WhatsApp Admin Lapangan',
-              subtitle: '+62 811-3500-992',
-            ),
-            const SizedBox(height: 12),
-            _buildHelpContactItem(
-              icon: Icons.email_outlined,
-              title: 'Email Bantuan Teknis',
-              subtitle: 'operasional@jeki.go.id',
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: const Text(
-                  'Tutup',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHelpContactItem({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.accentPink,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 20, color: AppColors.primary),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   // ── LOGIC: Logout (Disalin utuh dari Home) ─────────────────────────────
@@ -342,10 +196,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
       _user?['name'] ?? _roleData?['nama'],
       fallback: 'Petugas Lapangan',
     );
-    final keahlian = _cleanText(
-      _roleData?['keahlian'],
-      fallback: 'Pelaksana Lapangan',
-    );
     final idPelaksana = _formatIdPetugas();
     final fotoUrl = _cleanText(_user?['foto_profil_url'], fallback: '');
 
@@ -386,7 +236,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
                     _buildFullWidthHeader(
                       name: name,
                       idPelaksana: idPelaksana,
-                      keahlian: keahlian,
                       fotoUrl: fotoUrl,
                       totalTugas: totalTugas.toString(),
                       bulanDinas: bulanDinas,
@@ -426,14 +275,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
                                 ),
                                 _buildDivider(),
                                 _buildInfoRow(
-                                  icon: Icons.engineering_outlined,
-                                  iconColor: AppColors.statusCompleted,
-                                  iconBgColor: AppColors.statusCompletedBg,
-                                  label: 'Bidang Keahlian',
-                                  value: keahlian,
-                                ),
-                                _buildDivider(),
-                                _buildInfoRow(
                                   icon: Icons.work_outline_rounded,
                                   iconColor: AppColors.statusProcessing,
                                   iconBgColor: AppColors.statusProcessingBg,
@@ -464,31 +305,12 @@ class _ProfilScreenState extends State<ProfilScreen> {
                                   label: 'Terdaftar Sejak',
                                   value: terdaftarSejak,
                                 ),
-                                _buildDivider(),
-                                _buildInfoRow(
-                                  icon: Icons.support_agent_rounded,
-                                  iconColor: const Color(0xFF7C3AED),
-                                  iconBgColor: const Color(0xFFF3E8FF),
-                                  titlePrimary: 'Pusat Bantuan',
-                                  subtitleSecondary:
-                                      'SOP & Kontak Operasional 24 Jam',
-                                  onTap: _showPusatBantuan,
-                                  trailing: const Icon(
-                                    Icons.chevron_right_rounded,
-                                    size: 20,
-                                    color: AppColors.textMuted,
-                                  ),
-                                ),
                               ],
                             ),
                           ),
                           const SizedBox(height: 14),
 
-                          // 3. Informasi Perangkat
-                          _buildDeviceInfoCard(),
-                          const SizedBox(height: 16),
-
-                          // 4. Tombol Logout
+                          // 3. Tombol Logout
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton.icon(
@@ -505,8 +327,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
                                 backgroundColor: const Color(0xFFFCE8E6),
                                 foregroundColor: AppColors.error,
                                 elevation: 0,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 15),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 15,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -515,7 +338,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                           ),
                           const SizedBox(height: 14),
 
-                          // 5. Footer Info
+                          // 4. Footer Info
                           const Text(
                             'Sistem Pengendalian Lapangan v2.4.0 • Sandi Petugas Terenkripsi',
                             style: TextStyle(
@@ -538,7 +361,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
   Widget _buildFullWidthHeader({
     required String name,
     required String idPelaksana,
-    required String keahlian,
     required String fotoUrl,
     required String totalTugas,
     required String bulanDinas,
@@ -549,9 +371,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
       padding: EdgeInsets.fromLTRB(16, topPadding + 20, 16, 18),
       decoration: const BoxDecoration(
         gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(28),
-        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: Column(
         children: [
@@ -563,16 +383,14 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white,
-                    width: 2.5,
-                  ),
+                  border: Border.all(color: Colors.white, width: 2.5),
                 ),
                 child: CircleAvatar(
                   radius: 36,
                   backgroundColor: Colors.white.withValues(alpha: 0.25),
-                  backgroundImage:
-                      fotoUrl.isNotEmpty ? NetworkImage(fotoUrl) : null,
+                  backgroundImage: fotoUrl.isNotEmpty
+                      ? NetworkImage(fotoUrl)
+                      : null,
                   child: fotoUrl.isEmpty
                       ? Text(
                           name.isNotEmpty ? name[0].toUpperCase() : 'P',
@@ -633,39 +451,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
-
-          // Bidang Pekerjaan
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.bolt_rounded,
-                size: 15,
-                color: Colors.white.withValues(alpha: 0.9),
-              ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  keahlian,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white.withValues(alpha: 0.92),
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
           const SizedBox(height: 18),
 
           // Card Putih Statistik Aktivitas Petugas (Total Tugas & Bulan Dinas)
-          _buildStatsBar(
-            totalTugas: totalTugas,
-            bulanDinas: bulanDinas,
-          ),
+          _buildStatsBar(totalTugas: totalTugas, bulanDinas: bulanDinas),
         ],
       ),
     );
@@ -676,16 +465,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
     required String bulanDinas,
   }) {
     final stats = [
-      (
-        value: totalTugas,
-        label: 'Total Tugas',
-        highlight: true,
-      ),
-      (
-        value: bulanDinas,
-        label: 'Bulan Dinas',
-        highlight: false,
-      ),
+      (value: totalTugas, label: 'Total Tugas', highlight: true),
+      (value: bulanDinas, label: 'Bulan Dinas', highlight: false),
     ];
 
     return Container(
@@ -830,10 +611,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                     ],
                   ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: 8),
-            trailing,
-          ],
+          if (trailing != null) ...[const SizedBox(width: 8), trailing],
         ],
       ),
     );
@@ -844,75 +622,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
       onTap: onTap,
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
       child: content,
-    );
-  }
-
-  Widget _buildDeviceInfoCard() {
-    final statusLabel = _isSynced ? 'Tersinkron' : 'Lokal';
-    final statusColor =
-        _isSynced ? AppColors.statusCompleted : AppColors.statusProcessing;
-    final statusBg =
-        _isSynced ? AppColors.statusCompletedBg : AppColors.statusProcessingBg;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: AppDecor.card(radius: 18),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3E8FF),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(
-              Icons.devices_rounded,
-              size: 19,
-              color: Color(0xFF7C3AED),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Perangkat Pelaksana JEKI',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _formatSyncTime(),
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: statusBg,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              statusLabel,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: statusColor,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

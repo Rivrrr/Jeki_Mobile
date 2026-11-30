@@ -3,10 +3,10 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:infrast/core/database/local_db_helper.dart';
-import 'package:infrast/core/services/geocoding_service.dart';
+import 'package:infrast/core/services/location_security_service.dart';
 import 'package:infrast/core/services/laporan_service.dart';
+import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/features/auth/data/verification_service.dart';
 import 'package:infrast/features/masyarakat/presentation/pages/profil/edit_profile_page.dart';
 import 'package:infrast/core/utils/foto_helper.dart';
@@ -59,55 +59,6 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
     // Kode persetujuan stabil (tidak berubah-ubah saat checklist diklik)
     final randomSuffix = (10000 + Random().nextInt(90000)).toString();
     _kodePersetujuan = 'RPT-${DateTime.now().year}-$randomSuffix';
-    _initDeviceLocation();
-  }
-
-  Future<void> _initDeviceLocation() async {
-    try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) return;
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
-      }
-      if (perm == LocationPermission.whileInUse ||
-          perm == LocationPermission.always) {
-        final pos = await Geolocator.getLastKnownPosition();
-        if (pos != null && mounted) {
-          setState(() {
-            _latitude = pos.latitude;
-            _longitude = pos.longitude;
-          });
-
-          // Otomatis lakukan reverse geocoding jika alamat masih kosong
-          if (_alamatController.text.trim().isEmpty) {
-            try {
-              final res = await GeocodingService.reverseGeocode(
-                pos.latitude,
-                pos.longitude,
-              );
-              if (mounted) {
-                setState(() {
-                  if (_alamatController.text.trim().isEmpty &&
-                      res.fullAddress.isNotEmpty) {
-                    _alamatController.text = res.fullAddress;
-                  }
-                  if (_selectedKecamatanId == null &&
-                      res.matchedKecamatanId != null) {
-                    _selectedKecamatanId = res.matchedKecamatanId;
-                    _selectedKecamatanNama = res.matchedKecamatanNama;
-                  }
-                  if (res.matchedKecamatanNama != null) {
-                    _coordinateLabel =
-                        'Kec. ${res.matchedKecamatanNama}, Kab. Jember';
-                  }
-                });
-              }
-            } catch (_) {}
-          }
-        }
-      }
-    } catch (_) {}
   }
 
   @override
@@ -215,14 +166,12 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
     }
 
     try {
-      // Pastikan koordinat GPS sudah tersedia
+      // Jangan membuat watermark dengan koordinat acak/perkiraan.
       if (_latitude == null || _longitude == null) {
-        final coord = FotoHelper.generateJemberCoordinate(
-          kecamatanNama: _selectedKecamatanNama,
+        _showError(
+          'Lokasi belum terkonfirmasi. Atur lokasi pada langkah Lokasi sebelum mengambil foto.',
         );
-        _latitude = coord['latitude'] as double;
-        _longitude = coord['longitude'] as double;
-        _coordinateLabel = coord['label'] as String;
+        return;
       }
 
       // Buka kamera asli perangkat secara langsung (Wajib kamera langsung, tanpa galeri)
@@ -258,7 +207,7 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
             ),
             backgroundColor: total >= 3
                 ? const Color(0xFF16A34A)
-                : const Color(0xFFE91E63),
+                : AppColors.primary,
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
           ),
@@ -292,7 +241,9 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(
-            verificationFailed ? 'Gagal Memeriksa Profil' : 'Lengkapi Informasi Pribadi',
+            verificationFailed
+                ? 'Gagal Memeriksa Profil'
+                : 'Lengkapi Informasi Pribadi',
           ),
           content: Text(
             verificationFailed
@@ -322,6 +273,12 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
       );
       return;
     }
+
+    // Blokir jika lokasi pengguna terdeteksi Fake GPS / Mock Location
+    final isLocationReal = await LocationSecurityService.verifyRealLocation(
+      context,
+    );
+    if (!isLocationReal) return;
 
     setState(() => _isSubmitting = true);
 
@@ -362,7 +319,9 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (_) =>
-                const LaporanBerhasilScreen(nomorLaporan: 'Menunggu koneksi'),
+                const LaporanBerhasilScreen(
+                  nomorLaporan: 'Tersimpan lokal — belum diterima server',
+                ),
           ),
         );
       } else {
@@ -514,7 +473,7 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
                           style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFFE91E63),
+                            color: AppColors.primary,
                             letterSpacing: 0.8,
                           ),
                           maxLines: 1,
@@ -592,6 +551,8 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
                           _latitude = lat;
                           _longitude = lng;
                           _coordinateLabel = label;
+                          // A new point invalidates photos watermarked with the old point.
+                          _photos.clear();
                         });
                       },
                     ),
@@ -678,11 +639,10 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
                       child: ElevatedButton(
                         onPressed: _isSubmitting ? null : _nextStep,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFE91E63),
+                          backgroundColor: AppColors.primary,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           elevation: 4,
-                          shadowColor: const Color(0xFFE91E63)
-                              .withValues(alpha: 0.5),
+                          shadowColor: AppColors.primary.withValues(alpha: 0.5),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -729,8 +689,8 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
             child: Container(
               height: 4,
               color: isCompleted
-                  ? const Color(0xFFE91E63)
-                  : const Color(0xFFFCE4EC),
+                  ? AppColors.primary
+                  : AppColors.pinkSoftBackground,
             ),
           );
         } else {
@@ -739,9 +699,7 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
             width: isActive ? 24 : 8,
             height: 8,
             decoration: BoxDecoration(
-              color: isActive
-                  ? const Color(0xFFE91E63)
-                  : const Color(0xFFE2E8F0),
+              color: isActive ? AppColors.primary : const Color(0xFFE2E8F0),
               borderRadius: BorderRadius.circular(4),
             ),
           );

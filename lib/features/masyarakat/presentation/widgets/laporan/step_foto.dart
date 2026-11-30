@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:infrast/core/utils/foto_helper.dart';
+import 'package:infrast/core/constants/app_colors.dart';
 
 class StepFoto extends StatelessWidget {
-  final List<PhotoItem> photos; // list of PhotoItem (in-memory bytes dengan watermark)
+  final List<PhotoItem>
+  photos; // list of PhotoItem (in-memory bytes dengan watermark)
   final VoidCallback onAddPhoto;
   final Function(int) onRemovePhoto;
   final TextEditingController deskripsiController;
@@ -34,14 +36,23 @@ class StepFoto extends StatelessWidget {
         children: [
           RichText(
             text: const TextSpan(
-              style: TextStyle(fontSize: 13, color: Color(0xFF64748B), height: 1.5),
+              style: TextStyle(
+                fontSize: 13,
+                color: Color(0xFF64748B),
+                height: 1.5,
+              ),
               children: [
                 TextSpan(text: 'Wajib mengambil '),
                 TextSpan(
                   text: 'minimal 3 foto',
-                  style: TextStyle(color: Color(0xFFE91E63), fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                TextSpan(text: ' kerusakan. Foto diambil langsung dari kamera.'),
+                TextSpan(
+                  text: ' kerusakan. Foto diambil langsung dari kamera.',
+                ),
               ],
             ),
           ),
@@ -63,7 +74,11 @@ class StepFoto extends StatelessWidget {
                     color: Color(0xFFDCFCE7),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.my_location, color: Color(0xFF16A34A), size: 18),
+                  child: const Icon(
+                    Icons.my_location,
+                    color: Color(0xFF16A34A),
+                    size: 18,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -107,7 +122,7 @@ class StepFoto extends StatelessWidget {
                 border: Border.all(
                   color: isMinPhotoMet
                       ? const Color(0xFF16A34A).withValues(alpha: 0.3)
-                      : const Color(0xFFE91E63).withValues(alpha: 0.3),
+                      : AppColors.primary.withValues(alpha: 0.3),
                   width: 1.5,
                 ),
                 boxShadow: [
@@ -130,22 +145,32 @@ class StepFoto extends StatelessWidget {
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: isMinPhotoMet
-                                  ? [const Color(0xFF16A34A), const Color(0xFF22C55E)]
-                                  : [const Color(0xFFE91E63), const Color(0xFFFF4081)],
+                                  ? [
+                                      const Color(0xFF16A34A),
+                                      const Color(0xFF22C55E),
+                                    ]
+                                  : [AppColors.primary, AppColors.primary],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: (isMinPhotoMet ? const Color(0xFF16A34A) : const Color(0xFFE91E63))
-                                    .withValues(alpha: 0.35),
+                                color:
+                                    (isMinPhotoMet
+                                            ? const Color(0xFF16A34A)
+                                            : AppColors.primary)
+                                        .withValues(alpha: 0.35),
                                 blurRadius: 14,
                                 offset: const Offset(0, 6),
                               ),
                             ],
                           ),
-                          child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 32),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            color: Colors.white,
+                            size: 32,
+                          ),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -153,7 +178,9 @@ class StepFoto extends StatelessWidget {
                               ? 'Buka Kamera & Ambil Foto 1'
                               : 'Buka Kamera (Foto ke-${photos.length + 1})',
                           style: TextStyle(
-                            color: isMinPhotoMet ? const Color(0xFF16A34A) : const Color(0xFFE91E63),
+                            color: isMinPhotoMet
+                                ? const Color(0xFF16A34A)
+                                : AppColors.primary,
                             fontWeight: FontWeight.bold,
                             fontSize: 14.5,
                           ),
@@ -164,20 +191,31 @@ class StepFoto extends StatelessWidget {
                   const SizedBox(height: 8),
                   Container(
                     margin: const EdgeInsets.symmetric(horizontal: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      color: isMinPhotoMet ? const Color(0xFFF0FDF4) : const Color(0xFFFFF1F2),
+                      color: isMinPhotoMet
+                          ? const Color(0xFFF0FDF4)
+                          : AppColors.pinkSoftBackground,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: isMinPhotoMet ? const Color(0xFFBBF7D0) : const Color(0xFFFECDD3),
+                        color: isMinPhotoMet
+                            ? const Color(0xFFBBF7D0)
+                            : const Color(0xFFFECDD3),
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          isMinPhotoMet ? Icons.check_circle_rounded : Icons.photo_camera_rounded,
-                          color: isMinPhotoMet ? const Color(0xFF16A34A) : const Color(0xFFE11D48),
+                          isMinPhotoMet
+                              ? Icons.check_circle_rounded
+                              : Icons.photo_camera_rounded,
+                          color: isMinPhotoMet
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFFE11D48),
                           size: 14,
                         ),
                         const SizedBox(width: 5),
@@ -187,7 +225,9 @@ class StepFoto extends StatelessWidget {
                                 ? 'Syarat minimal 3 foto terpenuhi (${photos.length}/5 foto)'
                                 : 'Wajib memfoto langsung di lokasi (Kurang $remainingPhotos foto lagi)',
                             style: TextStyle(
-                              color: isMinPhotoMet ? const Color(0xFF15803D) : const Color(0xFFBE123C),
+                              color: isMinPhotoMet
+                                  ? const Color(0xFF15803D)
+                                  : const Color(0xFFBE123C),
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
@@ -224,21 +264,32 @@ class StepFoto extends StatelessWidget {
                 const SizedBox(width: 6),
                 Flexible(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      color: isMinPhotoMet ? const Color(0xFFF0FDF4) : const Color(0xFFFFF1F2),
+                      color: isMinPhotoMet
+                          ? const Color(0xFFF0FDF4)
+                          : AppColors.pinkSoftBackground,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: isMinPhotoMet ? const Color(0xFFBBF7D0) : const Color(0xFFFECDD3),
+                        color: isMinPhotoMet
+                            ? const Color(0xFFBBF7D0)
+                            : const Color(0xFFFECDD3),
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          isMinPhotoMet ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+                          isMinPhotoMet
+                              ? Icons.check_circle_rounded
+                              : Icons.info_outline_rounded,
                           size: 13,
-                          color: isMinPhotoMet ? const Color(0xFF16A34A) : const Color(0xFFE11D48),
+                          color: isMinPhotoMet
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFFE11D48),
                         ),
                         const SizedBox(width: 4),
                         Flexible(
@@ -251,7 +302,9 @@ class StepFoto extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.bold,
-                              color: isMinPhotoMet ? const Color(0xFF16A34A) : const Color(0xFFE11D48),
+                              color: isMinPhotoMet
+                                  ? const Color(0xFF16A34A)
+                                  : const Color(0xFFE11D48),
                             ),
                           ),
                         ),
@@ -279,7 +332,9 @@ class StepFoto extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                color: const Color(0xFFE2E8F0),
+                              ),
                             ),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(16),
@@ -287,7 +342,10 @@ class StepFoto extends StatelessWidget {
                                 photos[i].bytes,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, _, _) => const Center(
-                                  child: Icon(Icons.broken_image, color: Color(0xFFCBD5E1)),
+                                  child: Icon(
+                                    Icons.broken_image,
+                                    color: Color(0xFFCBD5E1),
+                                  ),
                                 ),
                               ),
                             ),
@@ -311,7 +369,11 @@ class StepFoto extends StatelessWidget {
                                     ),
                                   ],
                                 ),
-                                child: const Icon(Icons.close, color: Colors.white, size: 12),
+                                child: const Icon(
+                                  Icons.close,
+                                  color: Colors.white,
+                                  size: 12,
+                                ),
                               ),
                             ),
                           ),
@@ -320,15 +382,23 @@ class StepFoto extends StatelessWidget {
                             top: 4,
                             left: 4,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF16A34A).withValues(alpha: 0.85),
+                                color: const Color(0xFF16A34A)
+                                    .withValues(alpha: 0.85),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.verified_rounded, color: Colors.white, size: 9),
+                                  Icon(
+                                    Icons.verified_rounded,
+                                    color: Colors.white,
+                                    size: 9,
+                                  ),
                                   SizedBox(width: 2),
                                   Text(
                                     'WIB ✓',
@@ -348,7 +418,10 @@ class StepFoto extends StatelessWidget {
                             left: 6,
                             right: 6,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.black.withValues(alpha: 0.7),
                                 borderRadius: BorderRadius.circular(6),
@@ -401,12 +474,16 @@ class StepFoto extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.add_a_photo_outlined, color: Color(0xFFE91E63), size: 28),
+                            const Icon(
+                              Icons.add_a_photo_outlined,
+                              color: AppColors.primary,
+                              size: 28,
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               'Foto ke-${photos.length + 1}',
                               style: const TextStyle(
-                                color: Color(0xFFE91E63),
+                                color: AppColors.primary,
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -462,10 +539,19 @@ class StepFoto extends StatelessWidget {
             controller: deskripsiController,
             maxLines: 4,
             maxLength: 500,
-            buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+            buildCounter: (
+              context, {
+              required currentLength,
+              required isFocused,
+              maxLength,
+            }) => null,
             decoration: InputDecoration(
               hintText: 'Jelaskan kondisi kerusakan yang Anda temukan secara rinci (misal: kedalaman lubang, dampaknya bagi pengendara, dll)...',
-              hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13, height: 1.5),
+              hintStyle: const TextStyle(
+                color: Color(0xFF94A3B8),
+                fontSize: 13,
+                height: 1.5,
+              ),
               filled: true,
               fillColor: Colors.white,
               contentPadding: const EdgeInsets.all(16),
@@ -479,13 +565,12 @@ class StepFoto extends StatelessWidget {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: Color(0xFFE91E63)),
+                borderSide: const BorderSide(color: AppColors.primary),
               ),
             ),
           ),
 
           const SizedBox(height: 20),
-
         ],
       ),
     );

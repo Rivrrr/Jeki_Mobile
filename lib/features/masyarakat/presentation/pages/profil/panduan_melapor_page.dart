@@ -12,54 +12,55 @@ class PanduanMelaporPage extends StatelessWidget {
   static const List<_PanduanStep> _steps = [
     _PanduanStep(
       icon: Icons.person_outline,
-      title: 'Lengkapi Informasi Pribadi di Edit Profil',
+      title: 'Pastikan Profil Lengkap',
       description:
-          'Sebelum membuat laporan pertama, pastikan informasi pribadi Anda di menu '
-          'Edit Profil (nama lengkap, nomor HP, alamat, jenis kelamin, dan tanggal lahir) sudah terisi lengkap.',
+          'Sebelum mengirim laporan, lengkapi nama, nomor HP, alamat, jenis kelamin, '
+          'dan tanggal lahir di Edit Profil. Profil yang belum lengkap akan diminta '
+          'untuk dilengkapi sebelum laporan dikirim.',
     ),
     _PanduanStep(
       icon: Icons.category_outlined,
       title: 'Pilih Kategori Kerusakan',
-      description:
-          'Buka menu Buat Laporan lalu pilih kategori kerusakan yang sesuai: '
-          'Jalan Berlubang atau Rusak, atau Jembatan Rusak atau Retak.',
+      description: 'Di Buat Laporan, pilih jenis kerusakan jalan atau jembatan yang paling sesuai.',
     ),
     _PanduanStep(
       icon: Icons.map_outlined,
       title: 'Tentukan Lokasi Kerusakan',
       description:
-          'Pilih Kecamatan di Kabupaten Jember, tentukan titik lokasi melalui GPS '
-          'atau peta, lalu isi alamat jalan serta patokan sekitar.',
+          'Pilih kecamatan, tentukan titik kerusakan pada peta atau gunakan lokasi GPS, '
+          'lalu isi alamat jalan dan patokan sekitar. Pastikan titiknya tepat sebelum lanjut.',
     ),
     _PanduanStep(
       icon: Icons.photo_camera_outlined,
-      title: 'Ambil Foto Bukti & Tulis Deskripsi',
+      title: 'Ambil Foto dan Jelaskan Kerusakan',
       description:
-          'Ambil minimal 3 foto (maksimal 5 foto) langsung menggunakan kamera aplikasi '
-          '(tanpa galeri) — sistem otomatis membubuhkan watermark GPS dan waktu WIB. '
-          'Lalu tulis deskripsi tingkat kerusakan secara jelas.',
+          'Ambil 3–5 foto langsung dari kamera aplikasi (foto dari galeri tidak tersedia). '
+          'Kamera menampilkan lokasi, peta, alamat, koordinat, dan waktu; informasi GPS '
+          'serta waktu WIB dicantumkan pada foto. Setelah itu, tulis deskripsi kondisi kerusakan.',
     ),
     _PanduanStep(
       icon: Icons.fact_check_outlined,
-      title: 'Periksa Kembali & Kirim Laporan',
+      title: 'Tinjau dan Kirim Laporan',
       description:
-          'Tinjau ringkasan kategori, lokasi, foto bukti, dan deskripsi pada tahap '
-          'konfirmasi. Centang persetujuan lalu kirim laporan Anda.',
+          'Periksa kategori, kecamatan, alamat, koordinat, foto, dan deskripsi. '
+          'Centang pernyataan bahwa laporan benar, lalu tekan Kirim Laporan.',
     ),
     _PanduanStep(
       icon: Icons.notifications_active_outlined,
       title: 'Pantau Status di Laporan Saya',
       description:
-          'Setelah terkirim, pantau perkembangan penanganan laporan di menu '
-          'Laporan Saya. Anda juga akan menerima notifikasi saat status diperbarui.',
+          'Setelah pengiriman berhasil, pantau perkembangan di Laporan Saya dan perhatikan '
+          'notifikasi saat status laporan diperbarui. Jika jaringan terputus, laporan dapat '
+          'disimpan sebagai antrean di perangkat untuk dikirim ulang saat jaringan pulih.',
     ),
   ];
 
   static const List<String> _tips = [
     'Pastikan lokasi kerusakan berada di wilayah Kabupaten Jember.',
-    'Foto wajib diambil langsung dari kamera (minimal 3 foto, maksimal 5 foto) dengan pencahayaan yang jelas.',
+    'Ambil minimal 3 dan maksimal 5 foto langsung dari kamera, dengan pencahayaan yang jelas dan lokasi yang sesuai.',
     'Buat satu laporan untuk satu titik kerusakan agar tim pelaksana lebih mudah menindaklanjuti.',
-    'Jika koneksi internet terputus saat mengirim, laporan tetap dapat disimpan sebagai antrean sinkronisasi.',
+    'Jika koneksi terputus dan laporan tersimpan di perangkat, laporan akan dicoba dikirim kembali saat jaringan pulih.',
+    'Periksa kembali ringkasan laporan dan pastikan persetujuan sudah dicentang sebelum mengirim.',
   ];
 
   @override
@@ -85,8 +86,8 @@ class PanduanMelaporPage extends StatelessWidget {
             _sectionTitle('Langkah-Langkah Melapor'),
             const SizedBox(height: 12),
             ..._steps.asMap().entries.map(
-                  (entry) => _buildStepItem(entry.key + 1, entry.value),
-                ),
+              (entry) => _buildStepItem(entry.key + 1, entry.value),
+            ),
             const SizedBox(height: 16),
             _sectionTitle('Tips & Catatan Penting'),
             const SizedBox(height: 12),

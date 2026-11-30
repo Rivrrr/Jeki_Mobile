@@ -241,7 +241,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                               ),
                               SizedBox(width: AppSizes.responsiveSpacing(context, 6)),
                               Text(
-                                'Pemerintah Daerah — DISKOMINFO',
+                                'Dinas Pekerjaan Umum dan Penataan Ruang — PUPR',
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.9),
                                   fontSize: AppSizes.responsiveWidth(context, 11),

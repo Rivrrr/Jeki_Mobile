@@ -6,15 +6,34 @@ import 'package:infrast/core/services/offline_sync_service.dart';
 class LaporanService {
   LaporanService._();
 
+  static Map<String, dynamic>? _kategoriCache;
+  static Map<String, dynamic>? _kecamatanCache;
+
   // ─── Referensi ────────────────────────────────────────────────────────────
 
-  /// Ambil daftar kategori laporan.
-  static Future<Map<String, dynamic>> fetchKategori() =>
-      ApiClient.get('/kategori', requiresAuth: false);
+  /// Ambil daftar kategori laporan (cached di memori selama sesi).
+  static Future<Map<String, dynamic>> fetchKategori({bool forceRefresh = false}) async {
+    if (!forceRefresh && _kategoriCache != null) {
+      return _kategoriCache!;
+    }
+    final res = await ApiClient.get('/kategori', requiresAuth: false);
+    if (res['success'] == true) {
+      _kategoriCache = res;
+    }
+    return res;
+  }
 
-  /// Ambil daftar kecamatan.
-  static Future<Map<String, dynamic>> fetchKecamatan() =>
-      ApiClient.get('/kecamatan', requiresAuth: false);
+  /// Ambil daftar kecamatan (cached di memori selama sesi).
+  static Future<Map<String, dynamic>> fetchKecamatan({bool forceRefresh = false}) async {
+    if (!forceRefresh && _kecamatanCache != null) {
+      return _kecamatanCache!;
+    }
+    final res = await ApiClient.get('/kecamatan', requiresAuth: false);
+    if (res['success'] == true) {
+      _kecamatanCache = res;
+    }
+    return res;
+  }
 
   // ─── Laporan CRUD ─────────────────────────────────────────────────────────
 

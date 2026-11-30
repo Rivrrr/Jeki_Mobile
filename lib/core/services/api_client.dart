@@ -11,6 +11,9 @@ import 'package:infrast/core/services/storage_service.dart';
 class ApiClient {
   ApiClient._();
 
+  /// Client HTTP tunggal agar koneksi TCP ke backend memakai keep-alive.
+  static final http.Client _client = http.Client();
+
   // ─── Resolve URL ───────────────────────────────────────────────────────────
   static Future<String> resolveUrl(String pathOrUrl) async {
     if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
@@ -74,7 +77,7 @@ class ApiClient {
         'email': body['email'],
         'expires_in': body['expires_in'],
         'resend_cooldown': body['resend_cooldown'],
-        'retry_after': body['retry_af vter'],
+        'retry_after': body['retry_after'],
         'debug_kode': body['debug_kode'],
         'attempts_left': body['attempts_left'],
 
@@ -99,7 +102,7 @@ class ApiClient {
     final finalUrl = await resolveUrl(pathOrUrl);
     try {
       final headers = await _buildHeaders(requiresAuth: requiresAuth);
-      final response = await http
+      final response = await _client
           .get(Uri.parse(finalUrl), headers: headers)
           .timeout(ApiConstants.receiveTimeout);
       return _parseResponse(response);
@@ -119,7 +122,7 @@ class ApiClient {
     final finalUrl = await resolveUrl(pathOrUrl);
     try {
       final headers = await _buildHeaders(requiresAuth: requiresAuth);
-      final response = await http
+      final response = await _client
           .post(
             Uri.parse(finalUrl),
             headers: headers,
@@ -143,7 +146,7 @@ class ApiClient {
     final finalUrl = await resolveUrl(pathOrUrl);
     try {
       final headers = await _buildHeaders(requiresAuth: requiresAuth);
-      final response = await http
+      final response = await _client
           .put(
             Uri.parse(finalUrl),
             headers: headers,
@@ -166,7 +169,7 @@ class ApiClient {
     final finalUrl = await resolveUrl(pathOrUrl);
     try {
       final headers = await _buildHeaders(requiresAuth: requiresAuth);
-      final response = await http
+      final response = await _client
           .delete(Uri.parse(finalUrl), headers: headers)
           .timeout(ApiConstants.receiveTimeout);
       return _parseResponse(response);

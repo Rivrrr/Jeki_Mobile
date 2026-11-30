@@ -34,10 +34,11 @@ class LaporanService {
     return ApiClient.get('/laporan');
   }
 
-  /// Ambil semua laporan (seluruh wilayah) untuk ditampilkan di peta.
-  /// GET /api/laporan/peta
-  static Future<Map<String, dynamic>> fetchAllLaporan() async {
-    return ApiClient.get('/laporan/peta');
+  /// Ambil laporan untuk halaman peta; backend membatasi hasil per halaman.
+  /// GET /api/laporan/peta?per_page=...
+  static Future<Map<String, dynamic>> fetchAllLaporan({int perPage = 100}) async {
+    final boundedPageSize = perPage.clamp(1, 250);
+    return ApiClient.get('/laporan/peta?per_page=$boundedPageSize');
   }
 
   /// Ambil detail satu laporan.

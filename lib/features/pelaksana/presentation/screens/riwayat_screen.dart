@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:infrast/core/constants/app_colors.dart';
+import 'package:infrast/features/auth/data/auth_service.dart';
 import 'package:infrast/features/pelaksana/data/tugas_service.dart';
 import 'package:infrast/features/pelaksana/presentation/screens/tugas_detail_screen.dart';
 
@@ -15,6 +16,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
   List<Map<String, dynamic>> _filteredList = [];
   bool _loading = true;
   String? _error;
+  bool _isServerConnected = true;
 
   String _searchQuery = '';
   final TextEditingController _searchCtrl = TextEditingController();
@@ -42,25 +44,45 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _isServerConnected = false;
     });
-    final res = await TugasService.fetchTugas();
-    if (!mounted) return;
-    if (res['success'] == true) {
-      final data = List<Map<String, dynamic>>.from(
-        res['data']?['data'] ?? res['data'] ?? [],
-      );
+    try {
+      final health = await AuthService.checkHealth();
+      if (!mounted) return;
+      final isServerConnected = health['success'] == true;
+      final res = isServerConnected
+          ? await TugasService.fetchTugas()
+          : <String, dynamic>{
+              'success': false,
+              'message': health['message'] ?? 'Server tidak terhubung.',
+            };
+      if (!mounted) return;
+      final data = res['success'] == true
+          ? List<Map<String, dynamic>>.from(
+              res['data']?['data'] ?? res['data'] ?? [],
+            )
+          : null;
       setState(() {
-        // FILTER: Hanya ambil yang status laporannya 'selesai'
-        _allRiwayat = data.where((t) {
-          final laporan = t['laporan'] as Map? ?? {};
-          return laporan['status'] == 'selesai';
-        }).toList();
-        _applyFilter();
+        _isServerConnected = isServerConnected;
+        if (data != null) {
+          // FILTER: Hanya ambil yang status laporannya 'selesai'
+          _allRiwayat = data.where((t) {
+            final laporan = t['laporan'] as Map? ?? {};
+            return laporan['status'] == 'selesai';
+          }).toList();
+          _applyFilter();
+        } else {
+          _error =
+              res['message']?.toString() ??
+              'Riwayat tugas gagal dimuat. Silakan coba lagi.';
+        }
         _loading = false;
       });
-    } else {
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
-        _error = res['message'];
+        _isServerConnected = false;
+        _error = 'Periksa koneksi internet Anda, lalu coba muat kembali riwayat tugas.';
         _loading = false;
       });
     }
@@ -181,7 +203,8 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
   }
 
   Widget _buildConnectionStatus() {
-    const color = AppColors.success;
+    final connected = _isServerConnected;
+    final color = connected ? AppColors.success : AppColors.error;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -195,14 +218,11 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
           Container(
             width: 8,
             height: 8,
-            decoration: const BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
-          const Text(
-            'Terhubung',
+          Text(
+            connected ? 'Terhubung' : 'Tidak terhubung',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -404,7 +424,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.cloud_off_rounded,
+                Icons.wifi_off_rounded,
                 color: AppColors.error,
                 size: 42,
               ),

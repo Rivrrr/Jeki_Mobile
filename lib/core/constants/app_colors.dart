@@ -5,6 +5,7 @@ class AppColors {
   static const Color primaryDark = Color(0xFFB50060);
   static const Color primaryLight = Color(0xFFDC2079);
   static const Color accentPink = Color(0xFFFFF0F5);
+  static const Color pinkSoftBackground = accentPink;
 
   static const Color background = Color(0xFFF8F9FD);
   static const Color cardSurface = Colors.white;

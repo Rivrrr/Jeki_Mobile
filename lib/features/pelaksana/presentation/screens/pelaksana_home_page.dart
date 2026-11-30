@@ -24,7 +24,8 @@ class _PelaksanaHomePageState extends State<PelaksanaHomePage> {
     'selesai': 0,
   };
   List<Map<String, dynamic>> _recentTugas = [];
-  bool _isLoading = true;
+  bool _loadingStats = true;
+  bool _loadingTugas = true;
   bool _isServerConnected = true;
 
   @override
@@ -33,61 +34,85 @@ class _PelaksanaHomePageState extends State<PelaksanaHomePage> {
     _loadProfile();
   }
 
-  // ── LOGIC: TIDAK DISENTUH ──────────────────────────────────────────────
-  void _loadProfile() async {
-    final user = await AuthService.getUser();
-    final health = await AuthService.checkHealth();
+  Future<void> _loadProfile() async {
+    if (mounted) {
+      setState(() {
+        _loadingStats = true;
+        _loadingTugas = true;
+      });
+    }
 
+    final userFuture = AuthService.getUser();
+    final healthFuture = AuthService.checkHealth();
+    final user = await userFuture;
     if (!mounted) return;
     setState(() {
       _user = user;
       _roleData = user?['role_data'] as Map<String, dynamic>?;
-      _isServerConnected = health['success'] == true;
     });
 
-    if (_isServerConnected) {
-      final statsRes = await TugasService.fetchStats();
-      final tugasRes = await TugasService.fetchTugas();
-      if (!mounted) return;
+    final health = await healthFuture;
+    if (!mounted) return;
+    final connected = health['success'] == true;
+    setState(() => _isServerConnected = connected);
+
+    if (!connected) {
       setState(() {
-        if (statsRes['success'] == true) {
-          final d = statsRes['data']?['data'] ?? statsRes['data'] ?? {};
-          _stats = Map<String, dynamic>.from(d is Map ? d : {});
-        }
-        if (tugasRes['success'] == true) {
-          final list = List<Map<String, dynamic>>.from(
-            tugasRes['data']?['data'] ?? tugasRes['data'] ?? [],
-          );
-          _recentTugas = list.take(3).toList();
-        }
-        _isLoading = false;
+        _loadingStats = false;
+        _loadingTugas = false;
       });
-    } else {
+      return;
+    }
+
+    await Future.wait([_loadStats(), _loadRecentTugas()]);
+  }
+
+  Future<void> _loadStats() async {
+    try {
+      final response = await TugasService.fetchStats();
       if (!mounted) return;
-      setState(() => _isLoading = false);
+      if (response['success'] == true) {
+        final data = response['data']?['data'] ?? response['data'] ?? {};
+        setState(
+          () => _stats = Map<String, dynamic>.from(data is Map ? data : {}),
+        );
+      }
+    } catch (_) {
+      // Keep cached/default stats and allow the dashboard to finish loading.
+    } finally {
+      if (mounted) setState(() => _loadingStats = false);
+    }
+  }
+
+  Future<void> _loadRecentTugas() async {
+    try {
+      final response = await TugasService.fetchTugas();
+      if (!mounted) return;
+      if (response['success'] == true) {
+        final list = List<Map<String, dynamic>>.from(
+          response['data']?['data'] ?? response['data'] ?? [],
+        );
+        setState(() => _recentTugas = list.take(3).toList());
+      }
+    } catch (_) {
+      // Keep cached tasks and allow the dashboard to finish loading.
+    } finally {
+      if (mounted) setState(() => _loadingTugas = false);
     }
   }
 
   // ── BUILD (UI: Tanpa Scaffold) ─────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: AppColors.background,
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-      );
-    }
-
     return ColoredBox(color: AppColors.background, child: _homeTab());
   }
 
   // ── TAB BERANDA (Visual 100% utuh) ─────────────────────────────────────
   Widget _homeTab() {
     final name = _user?['name'] ?? 'Petugas Lapangan';
-    final keahlian = _roleData?['keahlian'] ?? 'Spesialis Infrastruktur';
-    final kecamatan = _roleData?['kecamatan']?['nama'] ?? 'Kabupaten Jember';
+    final korwil =
+        _roleData?['wilayah_koordinasi'] ??
+        'Korwil ${_roleData?['kecamatan']?['nama'] ?? 'Kabupaten Jember'}';
     final topInset = MediaQuery.of(context).padding.top;
 
     return RefreshIndicator(
@@ -164,6 +189,7 @@ class _PelaksanaHomePageState extends State<PelaksanaHomePage> {
                                     'Halo,',
                                     style: TextStyle(
                                       fontSize: 12,
+                                      fontWeight: FontWeight.w700,
                                       color: Colors.white.withValues(
                                         alpha: 0.85,
                                       ),
@@ -183,17 +209,7 @@ class _PelaksanaHomePageState extends State<PelaksanaHomePage> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _badge(Icons.handyman_rounded, keahlian),
-                            _badge(
-                              Icons.location_on_rounded,
-                              'Kec. $kecamatan',
-                            ),
-                          ],
-                        ),
+                        _badge(Icons.location_on_rounded, korwil.toString()),
                       ],
                     ),
                   ),
@@ -209,25 +225,37 @@ class _PelaksanaHomePageState extends State<PelaksanaHomePage> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      _statCard(
-                        'Baru',
-                        '${_stats['ditugaskan'] ?? 0}',
-                        AppColors.primary,
-                        Icons.assignment_outlined,
+                      Expanded(
+                        child: _loadingStats
+                            ? _statLoadingCard()
+                            : _statCard(
+                                'Baru',
+                                '${_stats['ditugaskan'] ?? 0}',
+                                AppColors.primary,
+                                Icons.assignment_outlined,
+                              ),
                       ),
                       const SizedBox(width: 8),
-                      _statCard(
-                        'Dikerjakan',
-                        '${_stats['dikerjakan'] ?? 0}',
-                        AppColors.statusProcessing,
-                        Icons.engineering_outlined,
+                      Expanded(
+                        child: _loadingStats
+                            ? _statLoadingCard()
+                            : _statCard(
+                                'Dikerjakan',
+                                '${_stats['dikerjakan'] ?? 0}',
+                                AppColors.statusProcessing,
+                                Icons.engineering_outlined,
+                              ),
                       ),
                       const SizedBox(width: 8),
-                      _statCard(
-                        'Selesai',
-                        '${_stats['selesai'] ?? 0}',
-                        AppColors.statusCompleted,
-                        Icons.task_alt_outlined,
+                      Expanded(
+                        child: _loadingStats
+                            ? _statLoadingCard()
+                            : _statCard(
+                                'Selesai',
+                                '${_stats['selesai'] ?? 0}',
+                                AppColors.statusCompleted,
+                                Icons.task_alt_outlined,
+                              ),
                       ),
                     ],
                   ),
@@ -256,7 +284,16 @@ class _PelaksanaHomePageState extends State<PelaksanaHomePage> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  if (_recentTugas.isEmpty)
+                  if (_loadingTugas)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: CircularProgressIndicator(
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    )
+                  else if (_recentTugas.isEmpty)
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(24),
@@ -288,6 +325,24 @@ class _PelaksanaHomePageState extends State<PelaksanaHomePage> {
       fontSize: 16,
       fontWeight: FontWeight.bold,
       color: AppColors.textPrimary,
+    ),
+  );
+
+  Widget _statLoadingCard() => Container(
+    height: 88,
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: const Center(
+      child: SizedBox(
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(
+          color: AppColors.primary,
+          strokeWidth: 2,
+        ),
+      ),
     ),
   );
 
@@ -353,7 +408,7 @@ class _PelaksanaHomePageState extends State<PelaksanaHomePage> {
   Widget _statCard(String title, String count, Color color, IconData icon) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: AppDecor.card(radius: 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,7 +421,7 @@ class _PelaksanaHomePageState extends State<PelaksanaHomePage> {
               ),
               child: Icon(icon, color: color, size: 20),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
@@ -471,11 +526,11 @@ class _PelaksanaHomePageState extends State<PelaksanaHomePage> {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          if (t['catatan'] != null && (t['catatan'] as String).isNotEmpty)
+          if (t['catatan'] != null && t['catatan'].toString().trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                t['catatan'],
+                t['catatan'].toString(),
                 style: const TextStyle(
                   fontSize: 12.5,
                   color: AppColors.textSecondary,
@@ -514,7 +569,12 @@ class _PelaksanaHomePageState extends State<PelaksanaHomePage> {
                     )
                     .then((_) => _loadProfile()),
                 icon: const Icon(Icons.arrow_forward, size: 14),
-                label: const Text('Kerjakan', style: TextStyle(fontSize: 12)),
+                label: Text(
+                  status == 'dikerjakan'
+                      ? 'Lanjutkan'
+                      : (t['jenis'] == 'tinjauan' ? 'Tinjau' : 'Kerjakan'),
+                  style: const TextStyle(fontSize: 12),
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
