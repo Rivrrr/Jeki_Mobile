@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/features/masyarakat/presentation/pages/main_navigation_page.dart';
 import 'package:infrast/features/masyarakat/presentation/pages/laporan/list/my_laporan_page.dart';
@@ -27,11 +27,7 @@ class LaporanBerhasilScreen extends StatelessWidget {
         width: double.infinity,
         height: double.infinity,
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFD1006C), Color(0xFFF62E88)],
-          ),
+          gradient: AppColors.primaryGradient,
         ),
         child: Stack(
           children: [
@@ -84,7 +80,7 @@ class LaporanBerhasilScreen extends StatelessWidget {
                     const _SuccessMark(),
                     const SizedBox(height: 28),
                     const Text(
-                      'Laporan Berhasil\nDikirim! ðŸŽ‰',
+                      'Laporan Berhasil\nDikirim!',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white,

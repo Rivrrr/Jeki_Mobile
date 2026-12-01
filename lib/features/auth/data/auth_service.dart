@@ -132,7 +132,11 @@ class AuthService {
     String mode = 'login',
   }) async {
     try {
-      final googleSignIn = GoogleSignIn(scopes: const ['email', 'profile']);
+      // Gunakan DEFAULT_SIGN_IN dengan serverClientId saja (tanpa scope tambahan)
+      // agar tidak memicu layar consent OAuth tambahan dari Google.
+      final googleSignIn = GoogleSignIn(
+        serverClientId: ApiConstants.googleServerClientId,
+      );
 
       // Paksa pemilih akun agar pengguna bisa berganti akun.
       await googleSignIn.signOut();
@@ -148,6 +152,7 @@ class AuthService {
 
       final auth = await account.authentication;
       final idToken = auth.idToken;
+      final accessToken = auth.accessToken;
 
       if (idToken == null || idToken.isEmpty) {
         return {
@@ -162,6 +167,9 @@ class AuthService {
         'id_token': idToken,
         'mode': mode,
       };
+      if (accessToken != null && accessToken.isNotEmpty) {
+        body['access_token'] = accessToken;
+      }
       if (phone != null && phone.trim().isNotEmpty) {
         body['no_hp'] = phone.trim();
       }
@@ -225,15 +233,35 @@ class AuthService {
         }
 
         final token = (data['access_token'] ?? data['token']) as String?;
+        final needsInitialPassword =
+            raw['needs_initial_password'] == true ||
+            data['needs_initial_password'] == true ||
+            response['needs_initial_password'] == true;
+
+        Map<String, dynamic>? userMap;
+        if (data['user'] != null) {
+          userMap = Map<String, dynamic>.from(data['user'] as Map);
+          userMap['role'] = role;
+        }
+
+        if (needsInitialPassword) {
+          return {
+            'success': true,
+            'needs_initial_password': true,
+            'access_token': token,
+            'role': role,
+            'user': userMap,
+            'message': 'Silakan buat kata sandi terlebih dahulu.',
+          };
+        }
+
         if (token != null && token.isNotEmpty) {
           await StorageService.saveToken(token);
         }
         await StorageService.saveRole(role);
 
-        if (data['user'] != null) {
-          final user = Map<String, dynamic>.from(data['user'] as Map);
-          user['role'] = role;
-          await StorageService.saveUser(user);
+        if (userMap != null) {
+          await StorageService.saveUser(userMap);
         }
 
         return {'success': true, 'role': role, 'message': 'Berhasil masuk'};
@@ -683,7 +711,6 @@ class AuthService {
             'address',
             'gender',
             'birth_date',
-            'nik',
             'foto_profil',
             'foto_profil_url',
           ]) {
@@ -699,7 +726,6 @@ class AuthService {
                 'alamat',
                 'gender',
                 'birth_date',
-                'nik',
                 'foto_profil',
                 'foto_profil_url',
               ]) {

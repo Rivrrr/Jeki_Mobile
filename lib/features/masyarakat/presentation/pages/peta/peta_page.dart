@@ -1038,7 +1038,7 @@ class _PetaPageState extends State<PetaPage> with TickerProviderStateMixin {
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
                                       color: isMine
-                                          ? const Color(0xFFBE185D)
+                                          ? AppColors.primaryDark
                                           : const Color(0xFF334155),
                                     ),
                                   ),

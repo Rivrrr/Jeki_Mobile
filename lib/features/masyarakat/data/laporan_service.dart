@@ -11,26 +11,32 @@ class LaporanService {
 
   // ─── Referensi ────────────────────────────────────────────────────────────
 
-  /// Ambil daftar kategori laporan (cached di memori selama sesi).
+  /// Ambil daftar kategori laporan (cached di memori selama sesi jika tidak kosong).
   static Future<Map<String, dynamic>> fetchKategori({bool forceRefresh = false}) async {
     if (!forceRefresh && _kategoriCache != null) {
       return _kategoriCache!;
     }
     final res = await ApiClient.get('/kategori', requiresAuth: false);
     if (res['success'] == true) {
-      _kategoriCache = res;
+      final raw = res['data']?['data'] ?? res['data'];
+      if (raw is List && raw.isNotEmpty) {
+        _kategoriCache = res;
+      }
     }
     return res;
   }
 
-  /// Ambil daftar kecamatan (cached di memori selama sesi).
+  /// Ambil daftar kecamatan (cached di memori selama sesi jika tidak kosong).
   static Future<Map<String, dynamic>> fetchKecamatan({bool forceRefresh = false}) async {
     if (!forceRefresh && _kecamatanCache != null) {
       return _kecamatanCache!;
     }
     final res = await ApiClient.get('/kecamatan', requiresAuth: false);
     if (res['success'] == true) {
-      _kecamatanCache = res;
+      final raw = res['data']?['data'] ?? res['data'];
+      if (raw is List && raw.isNotEmpty) {
+        _kecamatanCache = res;
+      }
     }
     return res;
   }

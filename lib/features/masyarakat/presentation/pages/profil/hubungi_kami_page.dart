@@ -47,10 +47,6 @@ class HubungiKamiPage extends StatelessWidget {
             const SizedBox(height: 12),
             _buildOfficeCard(context),
             const SizedBox(height: 24),
-            _sectionTitle('Informasi Tambahan'),
-            const SizedBox(height: 12),
-            _buildReminderCard(),
-            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -361,16 +357,6 @@ class HubungiKamiPage extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildReminderCard() {
-    return const InfoHighlightCard(
-      icon: Icons.info_outline,
-      title: 'Penting Diketahui',
-      lines: [
-        'Untuk pelaporan kerusakan jalan, jembatan, atau saluran air, silakan gunakan menu "Buat Laporan" di aplikasi agar pengaduan Anda otomatis tercatat dan dapat dipantau perkembangannya.',
-      ],
     );
   }
 

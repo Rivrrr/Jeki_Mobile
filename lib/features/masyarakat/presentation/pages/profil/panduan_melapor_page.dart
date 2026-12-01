@@ -55,14 +55,6 @@ class PanduanMelaporPage extends StatelessWidget {
     ),
   ];
 
-  static const List<String> _tips = [
-    'Pastikan lokasi kerusakan berada di wilayah Kabupaten Jember.',
-    'Ambil minimal 3 dan maksimal 5 foto langsung dari kamera, dengan pencahayaan yang jelas dan lokasi yang sesuai.',
-    'Buat satu laporan untuk satu titik kerusakan agar tim pelaksana lebih mudah menindaklanjuti.',
-    'Jika koneksi terputus dan laporan tersimpan di perangkat, laporan akan dicoba dikirim kembali saat jaringan pulih.',
-    'Periksa kembali ringkasan laporan dan pastikan persetujuan sudah dicentang sebelum mengirim.',
-  ];
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -89,10 +81,6 @@ class PanduanMelaporPage extends StatelessWidget {
               (entry) => _buildStepItem(entry.key + 1, entry.value),
             ),
             const SizedBox(height: 16),
-            _sectionTitle('Tips & Catatan Penting'),
-            const SizedBox(height: 12),
-            _buildTipsCard(),
-            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -244,14 +232,6 @@ class PanduanMelaporPage extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildTipsCard() {
-    return const InfoHighlightCard(
-      icon: Icons.lightbulb_outline,
-      title: 'Tips Agar Laporan Cepat Ditindaklanjuti',
-      lines: _tips,
     );
   }
 }

@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:infrast/core/constants/app_colors.dart';
+import 'package:infrast/core/constants/api_constants.dart';
 import 'package:infrast/core/services/storage_service.dart';
 import 'package:infrast/features/auth/data/auth_service.dart';
 
@@ -27,7 +27,7 @@ class HomeHeader extends StatefulWidget {
 
 class _HomeHeaderState extends State<HomeHeader> {
   String _userName = 'Pengguna';
-  bool _isOnline = true;
+  bool _isOnline = false;
   Timer? _connectivityTimer;
 
   @override
@@ -50,9 +50,7 @@ class _HomeHeaderState extends State<HomeHeader> {
   Future<void> _checkConnectivity() async {
     var online = false;
     try {
-      final result = await InternetAddress.lookup('example.com')
-          .timeout(const Duration(seconds: 3));
-      online = result.isNotEmpty && result.first.rawAddress.isNotEmpty;
+      online = await ApiConstants.canConnect();
     } catch (_) {
       online = false;
     }

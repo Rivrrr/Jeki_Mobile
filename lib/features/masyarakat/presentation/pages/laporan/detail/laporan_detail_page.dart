@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:infrast/core/constants/api_constants.dart';
 import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/features/masyarakat/data/laporan_service.dart';
 import 'package:infrast/features/masyarakat/presentation/widgets/shimmer_widgets.dart';
@@ -356,7 +357,7 @@ class _LaporanDetailPageState extends State<LaporanDetailPage> {
                 itemBuilder: (_, i) => ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.network(
-                    foto[i]['url'],
+                    ApiConstants.resolveMediaUrl(foto[i]['url']?.toString()) ?? '',
                     width: 160,
                     height: 160,
                     fit: BoxFit.cover,
@@ -555,7 +556,7 @@ class _LaporanDetailPageState extends State<LaporanDetailPage> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: Image.network(
-                          p['foto_url'],
+                          ApiConstants.resolveMediaUrl(p['foto_url']?.toString()) ?? '',
                           height: 150,
                           width: double.infinity,
                           fit: BoxFit.cover,

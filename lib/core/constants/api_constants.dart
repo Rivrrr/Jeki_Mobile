@@ -18,6 +18,10 @@ class ApiConstants {
   static const int _defaultPort = 8000;
   static const String _apiPath = '/api';
 
+  /// OAuth 2.0 Web Client ID untuk Google Sign-In (aud klaim token).
+  static const String googleServerClientId =
+      '861019284438-h2db8t1cjlenqmffmopu3f5ugqdabv17.apps.googleusercontent.com';
+
   static String? _cachedWorkingUrl;
   static Completer<String>? _ongoingDiscovery;
   static ApiRuntime? _runtimeCache;
@@ -229,35 +233,24 @@ class ApiConstants {
   static Future<List<String>> _physicalDeviceCandidates() async {
     final env = _configuredBaseUrl();
     final deviceIps = await _localLanIpv4s();
+    final isEnvLoopback = env != null && _isLoopbackHost(env);
+
     final urls = <String>[
-      if (env != null && _isCompatibleSavedUrl(env, ApiRuntime.physical)) env,
+      // Jika env diisi IP non-loopback (misalnya IP LAN laptop), jadikan prioritas utama
+      if (env != null && !isEnvLoopback && _isCompatibleSavedUrl(env, ApiRuntime.physical)) env,
       // USB debugging: adb reverse tcp:8000 tcp:8000
       _urlForHost('127.0.0.1'),
+      // Jika env loopback, tetap sertakan
+      if (isEnvLoopback) env,
     ];
 
-    const priorityHosts = <int>[
-      1,
-      2,
-      3,
-      10,
-      11,
-      12,
-      13,
-      14,
-      15,
-      20,
-      21,
-      22,
-      23,
-      24,
-      25,
-      50,
-      100,
-      101,
-      110,
-      111,
+    // Priority hosts mencakup host 1..35 berurutan (mencakup IP laptop tipikal),
+    // disusul range 100..120 dan gateway umum.
+    final priorityHosts = <int>{
+      ...List.generate(35, (i) => i + 1), // 1 s/d 35
+      ...List.generate(21, (i) => 100 + i), // 100 s/d 120
       254,
-    ];
+    }.toList();
 
     for (final deviceIp in deviceIps) {
       final parts = deviceIp.split('.');

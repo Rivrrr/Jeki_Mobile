@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:infrast/core/constants/api_constants.dart';
 import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/core/constants/app_sizes.dart';
 import 'package:infrast/core/services/location_security_service.dart';
@@ -1473,7 +1474,7 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
                 itemBuilder: (ctx, i) => ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.network(
-                    foto[i]['url'],
+                    ApiConstants.resolveMediaUrl(foto[i]['url']?.toString()) ?? '',
                     width: 160,
                     height: 160,
                     fit: BoxFit.cover,

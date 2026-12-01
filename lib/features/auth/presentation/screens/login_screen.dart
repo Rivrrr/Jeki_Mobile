@@ -3,8 +3,9 @@ import 'package:infrast/core/constants/api_constants.dart';
 import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/core/constants/app_sizes.dart';
 import 'package:infrast/features/auth/data/auth_service.dart';
-import 'package:infrast/features/auth/presentation/widgets/google_email_verification_sheet.dart';
 import 'package:infrast/features/auth/presentation/widgets/google_sign_in_button.dart';
+import 'package:infrast/features/auth/presentation/widgets/set_password_sheet.dart';
+import 'package:infrast/core/services/storage_service.dart';
 import 'package:infrast/features/auth/presentation/screens/register_screen.dart';
 import 'package:infrast/features/pelaksana/presentation/main_pelaksana_page.dart';
 import 'package:infrast/features/masyarakat/presentation/pages/main_navigation_page.dart';
@@ -125,6 +126,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   /// Login memakai akun Google (SSO masyarakat).
+  /// Bila akun Google belum terdaftar di JEKI, akun otomatis dibuat dari data
+  /// profil Google tersebut dan pengguna langsung masuk tanpa perlu verifikasi OTP.
   void _handleGoogleLogin() async {
     setState(() => _isLoading = true);
 
@@ -133,8 +136,22 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
     setState(() => _isLoading = false);
 
-    // 1. Sukses masuk langsung
+    // 1. Sukses otentikasi Google
     if (result['success'] == true) {
+      if (result['needs_initial_password'] == true) {
+        final passwordSet = await showSetPasswordSheet(
+          context,
+          pendingToken: result['access_token'] as String?,
+          pendingRole: result['role'] as String?,
+          pendingUser: result['user'] as Map<String, dynamic>?,
+        );
+        if (!mounted) return;
+        if (!passwordSet) {
+          await StorageService.clearAll();
+          return;
+        }
+      }
+
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const MainNavigation()),
@@ -145,52 +162,14 @@ class _LoginScreenState extends State<LoginScreen> {
     // 2. Dibatalkan oleh pengguna
     if (result['cancelled'] == true) return;
 
-    // 3. Butuh verifikasi email (jika akun baru atau belum verifikasi OTP)
-    if (result['needs_email_verification'] == true) {
-      final verifyResult = await showGoogleEmailVerificationSheet(
-        context,
-        email: result['email'] as String? ?? '',
-        initialMessage: result['message'] as String?,
-        resendCooldown: (result['resend_cooldown'] as num?)?.toInt(),
-      );
-
-      if (verifyResult != null && verifyResult.success && mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const MainNavigation()),
-        );
-      }
-      return;
-    }
-
-    // 4. Belum terdaftar -> tampilkan dialog yang aman pada layar kecil.
-    if (result['is_registered'] == false) {
-      UserFriendlyDialog.show(
-        context: context,
-        type: DialogType.info,
-        title: 'Akun Belum Terdaftar',
-        message: result['message'] ?? 'Akun Google ini belum terdaftar di JEKI. Silakan lakukan registrasi terlebih dahulu.',
-        solutionSteps: const [
-          'Daftarkan akun terlebih dahulu untuk menggunakan layanan JEKI.',
-          'Jika sudah memiliki akun, masuk dengan email yang terdaftar.',
-        ],
-        primaryButtonText: 'Daftar Sekarang',
-        onPrimaryPressed: () {
-          Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const RegisterScreen()));
-        },
-        secondaryButtonText: 'Nanti',
-      );
-      return;
-    }
-
-    // 5. Role mismatch (bukan akun masyarakat)
+    // 3. Role mismatch (bukan akun masyarakat)
     if (result['role_mismatch'] == true) {
       UserFriendlyDialog.show(
         context: context,
         type: DialogType.warning,
         title: 'Khusus Warga Masyarakat',
-        message: result['message'] ?? 'Login Google hanya diperuntukkan bagi warga masyarakat. Akun petugas pelaksana silakan masuk melalui formulir login dengan email dan kata sandi.',
+        message: result['message'] ??
+            'Login Google hanya diperuntukkan bagi warga masyarakat. Akun petugas pelaksana silakan masuk melalui formulir login dengan email dan kata sandi.',
         solutionSteps: const [
           'Gunakan formulir login biasa di atas.',
           'Masukkan email dan kata sandi petugas pelaksana.',
@@ -200,7 +179,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // 6. Network error
+    // 4. Network error
     if (result['isNetworkError'] == true) {
       UserFriendlyDialog.show(
         context: context,
@@ -213,7 +192,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // 7. Generic error
+    // 5. Generic error
     UserFriendlyDialog.show(
       context: context,
       type: DialogType.error,

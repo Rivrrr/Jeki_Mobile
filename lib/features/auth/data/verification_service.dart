@@ -68,8 +68,8 @@ class VerificationService {
       return {
         'success': true,
         'message': response['message'] ?? 'Email berhasil diverifikasi.',
-        'verificationToken': data['verification_token'],
-        'email': data['email'] ?? email.trim().toLowerCase(),
+        'verificationToken': data['verification_token'] ?? response['verification_token'],
+        'email': data['email'] ?? response['email'] ?? email.trim().toLowerCase(),
       };
     }
 

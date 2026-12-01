@@ -4,8 +4,9 @@ import 'package:infrast/core/constants/app_colors.dart';
 import 'package:infrast/core/constants/app_sizes.dart';
 import 'package:infrast/features/auth/data/auth_service.dart';
 import 'package:infrast/features/auth/presentation/widgets/email_verification_sheet.dart';
-import 'package:infrast/features/auth/presentation/widgets/google_email_verification_sheet.dart';
 import 'package:infrast/features/auth/presentation/widgets/google_sign_in_button.dart';
+import 'package:infrast/features/auth/presentation/widgets/password_strength_indicator.dart';
+import 'package:infrast/features/auth/presentation/widgets/set_password_sheet.dart';
 import 'package:infrast/core/services/storage_service.dart';
 import 'package:infrast/features/auth/presentation/screens/login_screen.dart';
 import 'package:infrast/features/masyarakat/presentation/pages/main_navigation_page.dart';
@@ -23,11 +24,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
+  bool _showPasswordStrength = false;
 
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
+  final FocusNode _passwordFocusNode = FocusNode();
   final _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _passwordFocusNode.addListener(() {
+      if (!mounted) return;
+      setState(() {
+        _showPasswordStrength =
+            _passwordFocusNode.hasFocus || _passwordController.text.isNotEmpty;
+      });
+    });
+  }
 
   // Validasi Email: format email valid
   String? _validateEmail(String? value) {
@@ -41,13 +56,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return null;
   }
 
-  // Validasi Password: minimal 6 karakter
+  // Validasi Password: minimal 8 karakter dan memenuhi kriteria kata sandi kuat
   String? _validatePassword(String? value) {
     if (value == null || value.trim().isEmpty) {
       return 'Kata sandi tidak boleh kosong';
     }
-    if (value.length < 6) {
-      return 'Kata sandi minimal 6 karakter';
+    if (value.length < 8) {
+      return 'Kata sandi minimal 8 karakter';
+    }
+    if (!PasswordStrengthHelper.isStrong(value)) {
+      return 'Kata sandi harus berstatus Kuat (penuhi semua 4 kriteria)';
     }
     return null;
   }
@@ -135,6 +153,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   /// Registrasi menggunakan akun Google (SSO masyarakat).
+  /// Sesuai alur SSO: Google menangani verifikasi email secara otomatis,
+  /// sehingga akun baru langsung terdaftar dan masuk tanpa perlu verifikasi OTP.
   void _handleGoogleRegister() async {
     setState(() => _isLoading = true);
 
@@ -143,57 +163,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!mounted) return;
     setState(() => _isLoading = false);
 
-    // 1. Perlu verifikasi email — HARUS dicek sebelum `success`, karena
-    //    backend membalas HTTP 200 dengan `needs_email_verification: true`
-    //    dan belum menerbitkan sesi apa pun.
-    if (result['needs_email_verification'] == true) {
-      final verifyResult = await showGoogleEmailVerificationSheet(
-        context,
-        email: result['email'] as String? ?? '',
-        initialMessage: result['message'] as String?,
-        resendCooldown: (result['resend_cooldown'] as num?)?.toInt(),
-        persistSession: false,
-      );
-
-      if (verifyResult != null && verifyResult.success && mounted) {
-        // Setelah verifikasi OTP Google berhasil, wajib atur kata sandi dulu
-        // sebelum sesi disimpan dan masuk ke aplikasi.
-        final passwordSet = await _showSetPasswordDialog(
-          pendingToken: verifyResult.accessToken,
-          pendingRole: verifyResult.role,
-          pendingUser: verifyResult.user,
+    // 1. Sukses otentikasi Google (tanpa OTP; wajib buat kata sandi jika akun baru)
+    if (result['success'] == true) {
+      if (result['needs_initial_password'] == true) {
+        final passwordSet = await showSetPasswordSheet(
+          context,
+          pendingToken: result['access_token'] as String?,
+          pendingRole: result['role'] as String?,
+          pendingUser: result['user'] as Map<String, dynamic>?,
         );
         if (!mounted) return;
-
-        if (passwordSet) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text(
-                'Pendaftaran berhasil! Kata sandi telah diatur.',
-              ),
-              backgroundColor: AppColors.success,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          );
-
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (_) => const MainNavigation()),
-            (route) => false,
-          );
-        } else {
-          // Pastikan sesi sementara benar-benar bersih bila user membatalkan.
+        if (!passwordSet) {
           await StorageService.clearAll();
+          return;
         }
       }
-      return;
-    }
 
-    // 2. Sukses langsung (akun baru yang emailnya sudah terbukti)
-    if (result['success'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Pendaftaran berhasil! Selamat datang di JEKI.'),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (_) => const MainNavigation()),
@@ -202,57 +198,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    // 3. Dibatalkan oleh pengguna
+    // 2. Dibatalkan oleh pengguna
     if (result['cancelled'] == true) return;
 
-    // 4. Akun Google sudah terdaftar -> arahkan ke Login
-    if (result['already_registered'] == true) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Row(
-            children: [
-              Icon(Icons.check_circle_outline_rounded, color: Colors.blue, size: 28),
-              SizedBox(width: 10),
-              Text(
-                'Akun Sudah Terdaftar',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-            ],
-          ),
-          content: Text(
-            result['message'] ??
-                'Akun Google ini sudah terdaftar di JEKI. Silakan langsung masuk melalui halaman login.',
-            style: const TextStyle(fontSize: 14, height: 1.4),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Batal', style: TextStyle(color: AppColors.textMuted)),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: const Text('Ke Halaman Masuk'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    // 4. Role mismatch (bukan akun masyarakat)
+    // 3. Role mismatch (bukan akun masyarakat)
     if (result['role_mismatch'] == true) {
       UserFriendlyDialog.show(
         context: context,
@@ -265,7 +214,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    // 6. Network error
+    // 4. Network error
     if (result['isNetworkError'] == true) {
       UserFriendlyDialog.show(
         context: context,
@@ -278,7 +227,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    // 7. Generic error
+    // 5. Generic error
     UserFriendlyDialog.show(
       context: context,
       type: DialogType.error,
@@ -289,293 +238,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
 
-  Future<bool> _showSetPasswordDialog({
-    String? pendingToken,
-    String? pendingRole,
-    Map<String, dynamic>? pendingUser,
-  }) async {
-    final formKey = GlobalKey<FormState>();
-    final passCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    var obscure1 = true;
-    var obscure2 = true;
-    var submitting = false;
-    String? errorText;
-
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: false,
-      enableDrag: false,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
-          return Padding(
-            padding: EdgeInsets.only(bottom: bottomInset),
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Header gradasi pink JEKI agar senada dengan tema aplikasi
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(22, 20, 16, 20),
-                        decoration: const BoxDecoration(
-                          gradient: AppColors.primaryGradient,
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(28),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: const Icon(
-                                Icons.lock_reset_rounded,
-                                color: Colors.white,
-                                size: 24,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Atur Kata Sandi',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Selesaikan langkah terakhir untuk mengaktifkan akun Anda',
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.88),
-                                      fontSize: 12,
-                                      height: 1.35,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: submitting
-                                  ? null
-                                  : () => Navigator.of(ctx).pop(false),
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
-                        child: Form(
-                          key: formKey,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: AppColors.accentPink,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Row(
-                                  children: [
-                                    Icon(
-                                      Icons.verified_user_outlined,
-                                      color: AppColors.primary,
-                                      size: 18,
-                                    ),
-                                    SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        'Email terverifikasi. Buat kata sandi minimal 6 karakter agar akun Anda aman.',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary,
-                                          height: 1.4,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-                              TextFormField(
-                                controller: passCtrl,
-                                obscureText: obscure1,
-                                validator: _validatePassword,
-                                decoration: _inputDecoration(
-                                  hintText: 'Kata Sandi Baru (min. 6 karakter)',
-                                  prefixIcon: Icons.lock_outline_rounded,
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      obscure1
-                                          ? Icons.visibility_off_outlined
-                                          : Icons.visibility_outlined,
-                                      color: AppColors.textMuted,
-                                      size: 20,
-                                    ),
-                                    onPressed: () => setDialogState(
-                                      () => obscure1 = !obscure1,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              TextFormField(
-                                controller: confirmCtrl,
-                                obscureText: obscure2,
-                                validator: (val) {
-                                  if (val == null || val.isEmpty) {
-                                    return 'Konfirmasi kata sandi tidak boleh kosong';
-                                  }
-                                  if (val != passCtrl.text) {
-                                    return 'Kata sandi tidak cocok';
-                                  }
-                                  return null;
-                                },
-                                decoration: _inputDecoration(
-                                  hintText: 'Konfirmasi Kata Sandi',
-                                  prefixIcon: Icons.lock_outline_rounded,
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      obscure2
-                                          ? Icons.visibility_off_outlined
-                                          : Icons.visibility_outlined,
-                                      color: AppColors.textMuted,
-                                      size: 20,
-                                    ),
-                                    onPressed: () => setDialogState(
-                                      () => obscure2 = !obscure2,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (errorText != null) ...[
-                                const SizedBox(height: 12),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.error.withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    errorText!,
-                                    style: const TextStyle(
-                                      color: AppColors.error,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 22),
-                              SizedBox(
-                                height: 50,
-                                child: ElevatedButton(
-                                  onPressed: submitting
-                                      ? null
-                                      : () async {
-                                          if (!formKey.currentState!
-                                              .validate()) {
-                                            return;
-                                          }
-                                          setDialogState(() {
-                                            submitting = true;
-                                            errorText = null;
-                                          });
-                                          final res =
-                                              await AuthService.setInitialPassword(
-                                                password: passCtrl.text,
-                                                passwordConfirmation:
-                                                    confirmCtrl.text,
-                                                pendingToken: pendingToken,
-                                                pendingRole: pendingRole,
-                                                pendingUser: pendingUser,
-                                              );
-                                          if (!ctx.mounted) return;
-                                          if (res['success'] == true) {
-                                            Navigator.of(ctx).pop(true);
-                                          } else {
-                                            setDialogState(() {
-                                              submitting = false;
-                                              errorText =
-                                                  res['message']?.toString() ??
-                                                      'Gagal menyimpan kata sandi.';
-                                            });
-                                          }
-                                        },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                  ),
-                                  child: submitting
-                                      ? const SizedBox(
-                                          width: 22,
-                                          height: 22,
-                                          child: CircularProgressIndicator(
-                                            color: Colors.white,
-                                            strokeWidth: 2.2,
-                                          ),
-                                        )
-                                      : const Text(
-                                          'Simpan & Masuk',
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-
-    passCtrl.dispose();
-    confirmCtrl.dispose();
-    return result == true;
-  }
-
   @override
   void dispose() {
+    _passwordFocusNode.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -734,12 +399,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       // Password
                       TextFormField(
                         controller: _passwordController,
+                        focusNode: _passwordFocusNode,
                         validator: _validatePassword,
                         obscureText: _obscurePassword,
+                        onTap: () => setState(() => _showPasswordStrength = true),
+                        onChanged: (_) => setState(() {}),
                         decoration: _inputDecoration(
-                          hintText: 'Kata Sandi',
+                          hintText: 'Kata Sandi Baru (min. 8 karakter)',
                           prefixIcon: Icons.lock_outline_rounded,
-                          helperText: 'Minimal 6 karakter',
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
@@ -749,6 +416,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                           ),
                         ),
+                      ),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeInOut,
+                        child: _showPasswordStrength
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: PasswordStrengthIndicator(
+                                  password: _passwordController.text,
+                                ),
+                              )
+                            : const SizedBox.shrink(),
                       ),
                       const SizedBox(height: 14),
 

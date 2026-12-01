@@ -91,44 +91,63 @@ class _GoogleLogoPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double s = size.width;
-    final Offset c = Offset(s / 2, s / 2);
-    final double stroke = s * 0.23;
-    final Rect rect = Rect.fromCircle(center: c, radius: (s - stroke) / 2);
+    // Skala dari koordinat resmi SVG Google "G" (viewBox 0 0 24 24).
+    canvas.save();
+    canvas.scale(size.width / 24.0, size.height / 24.0);
 
-    void arc(double startDeg, double sweepDeg, Color color) {
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.butt
-        ..color = color;
-      canvas.drawArc(
-        rect,
-        startDeg * 3.1415926535 / 180,
-        sweepDeg * 3.1415926535 / 180,
-        false,
-        paint,
-      );
-    }
+    // 1. Biru (kanan & batang tengah horizontal)
+    final bluePath = Path()
+      ..moveTo(23.745, 12.27)
+      ..cubicTo(23.745, 11.57, 23.685, 10.87, 23.555, 10.20)
+      ..lineTo(12.0, 10.20)
+      ..lineTo(12.0, 14.71)
+      ..lineTo(18.60, 14.71)
+      ..cubicTo(18.31, 16.23, 17.46, 17.53, 16.20, 18.39)
+      ..lineTo(16.20, 21.44)
+      ..lineTo(20.08, 21.44)
+      ..cubicTo(22.35, 19.35, 23.745, 16.27, 23.745, 12.27)
+      ..close();
+    canvas.drawPath(bluePath, Paint()..color = _blue);
 
-    // Segmen warna khas logo Google (searah jarum jam dari kanan).
-    arc(-8, 62, _green); // kanan-bawah
-    arc(54, 66, _yellow); // kiri-bawah
-    arc(120, 82, _red); // kiri-atas
-    arc(202, 128, _blue); // atas sampai kanan-atas
+    // 2. Hijau (bawah)
+    final greenPath = Path()
+      ..moveTo(12.0, 24.0)
+      ..cubicTo(15.24, 24.0, 17.95, 22.92, 19.93, 21.09)
+      ..lineTo(16.05, 18.04)
+      ..cubicTo(14.97, 18.76, 13.60, 19.20, 12.0, 19.20)
+      ..cubicTo(8.88, 19.20, 6.23, 17.09, 5.28, 14.24)
+      ..lineTo(1.29, 14.24)
+      ..lineTo(1.29, 17.38)
+      ..cubicTo(3.26, 21.30, 7.31, 24.0, 12.0, 24.0)
+      ..close();
+    canvas.drawPath(greenPath, Paint()..color = _green);
 
-    // Batang horizontal huruf "G".
-    final double barH = stroke;
-    final double barTop = c.dy - barH / 2;
-    canvas.drawRect(
-      Rect.fromLTWH(c.dx - s * 0.04, barTop, s * 0.52, barH),
-      Paint()..color = _blue,
-    );
-    // Cekungan agar batang terbaca sebagai huruf G, bukan silang.
-    canvas.drawRect(
-      Rect.fromLTWH(c.dx - s * 0.04, barTop, s * 0.22, barH),
-      Paint()..color = Colors.white,
-    );
+    // 3. Kuning (kiri)
+    final yellowPath = Path()
+      ..moveTo(5.28, 14.24)
+      ..cubicTo(5.04, 13.52, 4.90, 12.75, 4.90, 12.0)
+      ..cubicTo(4.90, 11.25, 5.04, 10.48, 5.28, 9.76)
+      ..lineTo(5.28, 6.62)
+      ..lineTo(1.29, 6.62)
+      ..cubicTo(0.47, 8.24, 0.0, 10.06, 0.0, 12.0)
+      ..cubicTo(0.0, 13.94, 0.47, 15.76, 1.29, 17.38)
+      ..lineTo(5.28, 14.24)
+      ..close();
+    canvas.drawPath(yellowPath, Paint()..color = _yellow);
+
+    // 4. Merah (atas)
+    final redPath = Path()
+      ..moveTo(12.0, 4.80)
+      ..cubicTo(13.77, 4.80, 15.35, 5.41, 16.60, 6.60)
+      ..lineTo(20.02, 3.18)
+      ..cubicTo(17.95, 1.19, 15.24, 0.0, 12.0, 0.0)
+      ..cubicTo(7.31, 0.0, 3.26, 2.70, 1.29, 6.62)
+      ..lineTo(5.28, 9.76)
+      ..cubicTo(6.23, 6.91, 8.88, 4.80, 12.0, 4.80)
+      ..close();
+    canvas.drawPath(redPath, Paint()..color = _red);
+
+    canvas.restore();
   }
 
   @override

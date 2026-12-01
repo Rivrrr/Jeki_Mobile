@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:infrast/core/constants/api_constants.dart';
@@ -462,14 +461,18 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     _buildField(
                       label: 'Nomor HP',
                       controller: _phoneController,
-                      hint: 'Contoh: 08123456789',
+                      hint: 'Contoh: 081234567890',
                       icon: Icons.phone_android,
                       keyboardType: TextInputType.phone,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(13),
+                      ],
                       validator: (value) {
                         final text = value?.trim() ?? '';
                         if (text.isEmpty) return null;
-                        if (!RegExp(r'^[0-9+\-\s]{8,16}$').hasMatch(text)) {
-                          return 'Nomor HP tidak valid (8–16 digit)';
+                        if (!RegExp(r'^08[1-9][0-9]{7,10}$').hasMatch(text)) {
+                          return 'Nomor HP harus diawali 08 dan 10–13 digit';
                         }
                         return null;
                       },
@@ -666,6 +669,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     TextInputType? keyboardType,
     int maxLines = 1,
     TextCapitalization textCapitalization = TextCapitalization.none,
+    List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
   }) {
     return Column(
@@ -678,6 +682,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           keyboardType: keyboardType,
           maxLines: maxLines,
           textCapitalization: textCapitalization,
+          inputFormatters: inputFormatters,
           validator: validator,
           onChanged: label == 'Nama Lengkap' ? (_) => setState(() {}) : null,
           decoration: _inputDecoration(hint: hint, icon: icon),
@@ -909,6 +914,43 @@ class _EditProfilePageState extends State<EditProfilePage> {
               .toList(),
           onChanged: _loadingWilayah ? null : _onKecamatanChanged,
         ),
+        if (!_loadingWilayah && _kecamatanList.isEmpty) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () async {
+                setState(() => _loadingWilayah = true);
+                final res = await LaporanService.fetchKecamatan(forceRefresh: true)
+                    .catchError((_) => <String, dynamic>{});
+                if (!mounted) return;
+                setState(() {
+                  if (res['success'] == true) {
+                    final rawList = res['data']?['data'] ?? res['data'];
+                    if (rawList is List) {
+                      _kecamatanList = rawList
+                          .whereType<Map>()
+                          .map((e) => Map<String, dynamic>.from(e))
+                          .toList();
+                    }
+                  }
+                  _loadingWilayah = false;
+                  _hydrateAddressFromMaster();
+                });
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text(
+                'Data kecamatan gagal dimuat. Ketuk untuk muat ulang',
+                style: TextStyle(fontSize: 12),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         _buildLabel('Kode Pos'),
         const SizedBox(height: 8),
