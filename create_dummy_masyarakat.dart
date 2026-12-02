@@ -1,14 +1,13 @@
-import 'package:infrast/core/services/api_client.dart';
 import 'package:infrast/features/auth/data/auth_service.dart';
 import 'package:infrast/features/masyarakat/data/laporan_service.dart';
-import 'package:image_picker/image_picker.dart';
 
 Future<void> main() async {
   // Step 1: Register a dummy masyarakat account
   print('=== Registering dummy Masyarakat account ===');
-  final registerResult = await AuthService.registerMasyarakat(
+  final registerResult = await AuthService.register(
     name: 'Warga Demo',
-    email: 'demo-masyarakat-${DateTime.now().millisecondsSinceEpoch}@example.com',
+    email:
+        'demo-masyarakat-${DateTime.now().millisecondsSinceEpoch}@example.com',
     password: 'password123',
   );
 
@@ -17,9 +16,7 @@ Future<void> main() async {
     return;
   }
 
-  final user = registerResult['user'] as Map<String, dynamic>;
-  final token = registerResult['access_token'] as String;
-  print('SUCCESS: Registered user ID=${user['id']}, email=${user['email']}');
+  print('SUCCESS: Dummy Masyarakat account registered');
 
   // Step 2: Fetch categories and kecamatan for reports
   print('\n=== Fetching categories ===');
@@ -53,7 +50,9 @@ Future<void> main() async {
     latitude: -8.0724,
     longitude: 114.1539,
   );
-  print('Report 1 - Selesai: ${laporan1['success'] ? 'success' : laporan1['message']}');
+  print(
+    'Report 1 - Selesai: ${laporan1['success'] ? 'success' : laporan1['message']}',
+  );
 
   // Report 2: Pending review (butu celup/need review)
   final laporan2 = await LaporanService.createLaporan(
@@ -65,7 +64,9 @@ Future<void> main() async {
     latitude: -8.0750,
     longitude: 114.1600,
   );
-  print('Report 2 - Pending review: ${laporan2['success'] ? 'success' : laporan2['message']}');
+  print(
+    'Report 2 - Pending review: ${laporan2['success'] ? 'success' : laporan2['message']}',
+  );
 
   // Report 3: Selesai dengan konfirmasi
   final laporan3 = await LaporanService.createLaporan(
@@ -77,7 +78,9 @@ Future<void> main() async {
     latitude: -8.0800,
     longitude: 114.1700,
   );
-  print('Report 3 - Selesai: ${laporan3['success'] ? 'success' : laporan3['message']}');
+  print(
+    'Report 3 - Selesai: ${laporan3['success'] ? 'success' : laporan3['message']}',
+  );
 
   // Step 4: Konfirmasi laporan 2 sebagai "menunggu tinjauan" / pending
   // Based on the backend, reports have status tracking. Let's try to confirm with specific status.
@@ -85,7 +88,7 @@ Future<void> main() async {
     final laporanId = laporan2['data']?['id'] ?? laporan2['id'];
     if (laporanId != null) {
       print('\n=== Confirming Report 2 status ===');
-      // The konfirmasiSelesaai method sets status_konfirmasi. 
+      // The konfirmasiSelesaai method sets status_konfirmasi.
       // For "pending review" we might use status that indicates needs review.
       // Looking at the code, status='setuju' is default. Let's try different status.
       final confirmResult = await LaporanService.konfirmasiSelesai(
@@ -93,7 +96,9 @@ Future<void> main() async {
         status: 'menunggu', // status that indicates pending review
         catatan: 'Telah dibuat, menunggu verifikasi oleh tim.',
       );
-      print('Confirm result: ${confirmResult['success'] ? 'success' : confirmResult['message']}');
+      print(
+        'Confirm result: ${confirmResult['success'] ? 'success' : confirmResult['message']}',
+      );
     }
   }
 
@@ -108,7 +113,9 @@ Future<void> main() async {
           status: 'setuju',
           catatan: 'Laporan diverifikasi dan disetujui.',
         );
-        print('Confirm result: ${confirmResult['success'] ? 'success' : confirmResult['message']}');
+        print(
+          'Confirm result: ${confirmResult['success'] ? 'success' : confirmResult['message']}',
+        );
       }
     }
   }

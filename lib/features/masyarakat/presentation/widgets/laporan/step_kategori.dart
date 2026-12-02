@@ -118,7 +118,7 @@ class _StepKategoriState extends State<StepKategori> {
                 borderRadius: BorderRadius.circular(20),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: isSelected
                         ? AppColors.pinkSoftBackground
@@ -145,8 +145,8 @@ class _StepKategoriState extends State<StepKategori> {
                     children: [
                       // Emoji Icon Container
                       Container(
-                        width: 58,
-                        height: 58,
+                        width: 50,
+                        height: 50,
                         decoration: BoxDecoration(
                           color: iconBg,
                           borderRadius: BorderRadius.circular(16),
@@ -154,10 +154,10 @@ class _StepKategoriState extends State<StepKategori> {
                         alignment: Alignment.center,
                         child: Text(
                           emoji,
-                          style: const TextStyle(fontSize: 28),
+                          style: const TextStyle(fontSize: 24),
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
 
                       // Title & Description
                       Expanded(
@@ -188,13 +188,13 @@ class _StepKategoriState extends State<StepKategori> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
 
                       // Selection Indicator
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
-                        width: 26,
-                        height: 26,
+                        width: 22,
+                        height: 22,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: isSelected

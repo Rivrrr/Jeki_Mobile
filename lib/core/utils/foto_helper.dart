@@ -110,6 +110,7 @@ class FotoHelper {
     required double longitude,
     required String locationLabel,
     String? alamatJalan,
+    ui.Image? mapImage,
   }) async {
     try {
       // Downscale jika gambar resolusinya terlalu raksasa sebelum render canvas
@@ -180,8 +181,10 @@ class FotoHelper {
           : (locationLabel.isNotEmpty ? locationLabel : 'Kabupaten Jember');
 
       // 3. Ukuran watermark proporsional terhadap resolusi foto
-      final baseFontSize = (width * 0.025).clamp(16.0, 48.0);
-      final bannerHeight = (baseFontSize * 4.6).clamp(84.0, 240.0);
+      final baseFontSize = (width * 0.025).clamp(15.0, 44.0);
+      final bannerHeight = mapImage != null
+          ? (baseFontSize * 6.4).clamp(112.0, 300.0)
+          : (baseFontSize * 4.8).clamp(88.0, 240.0);
       final bannerRect = Rect.fromLTWH(
         0,
         height - bannerHeight,
@@ -199,81 +202,139 @@ class FotoHelper {
             Colors.black.withValues(alpha: 0.85),
             Colors.black.withValues(alpha: 0.96),
           ],
-          [0.0, 0.32, 1.0],
+          [0.0, 0.25, 1.0],
         );
       canvas.drawRect(bannerRect, gradientPaint);
 
+      final paddingX = width * 0.035;
+      double textLeft = width * 0.055;
+
+      // Gambar mini-map di sisi kiri (mengikuti tampilan overlay kamera)
+      if (mapImage != null) {
+        final mapSize = bannerHeight * 0.78;
+        final mapX = paddingX;
+        final mapY = height - bannerHeight + (bannerHeight - mapSize) / 2;
+        final mapRect = Rect.fromLTWH(mapX, mapY, mapSize, mapSize);
+        final mapRRect = RRect.fromRectAndRadius(
+          mapRect,
+          Radius.circular((mapSize * 0.12).clamp(8.0, 18.0)),
+        );
+
+        canvas.save();
+        canvas.clipRRect(mapRRect);
+        canvas.drawImageRect(
+          mapImage,
+          Rect.fromLTWH(
+            0,
+            0,
+            mapImage.width.toDouble(),
+            mapImage.height.toDouble(),
+          ),
+          mapRect,
+          Paint()..filterQuality = FilterQuality.high,
+        );
+        canvas.restore();
+
+        final borderPaint = Paint()
+          ..color = Colors.white.withValues(alpha: 0.75)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (width * 0.0025).clamp(1.5, 3.0);
+        canvas.drawRRect(mapRRect, borderPaint);
+
+        textLeft = mapX + mapSize + (width * 0.035);
+      }
+
       // Garis aksen merah muda (Brand Jeki) di sisi kiri teks
+      final accentX = textLeft - (width * 0.015);
       final accentPaint = Paint()
         ..color = AppColors.primary
         ..strokeWidth = (width * 0.005).clamp(3.0, 7.0);
       canvas.drawLine(
-        Offset(width * 0.035, height - bannerHeight + (bannerHeight * 0.16)),
-        Offset(width * 0.035, height - (bannerHeight * 0.14)),
+        Offset(accentX, height - bannerHeight + (bannerHeight * 0.14)),
+        Offset(accentX, height - (bannerHeight * 0.12)),
         accentPaint,
       );
 
-      final textLeft = width * 0.055;
-      double currentY = height - bannerHeight + (bannerHeight * 0.14);
+      final textMaxWidth = (width - textLeft - paddingX).clamp(120.0, width);
+      double currentY = height - bannerHeight + (bannerHeight * 0.12);
 
-      // Baris 1: Header Tag Resmi
+      // Baris 1: Header Tag Resmi / Wilayah
+      final headerTitle = locationLabel.trim().isNotEmpty
+          ? locationLabel.trim()
+          : 'Kabupaten Jember';
       final headerBuilder =
           ui.ParagraphBuilder(
               ui.ParagraphStyle(
                 textAlign: TextAlign.left,
-                fontSize: baseFontSize * 0.82,
+                fontSize: baseFontSize * 0.88,
                 fontWeight: FontWeight.bold,
                 maxLines: 1,
+                ellipsis: '...',
               ),
             )
             ..pushStyle(ui.TextStyle(color: const Color(0xFFFF80AB)))
-            ..addText('JEKI INFRASTRUKTUR • BUKTI LAPORAN ASLI');
+            ..addText('$headerTitle • BUKTI LAPORAN ASLI');
       final headerParagraph = headerBuilder.build()
-        ..layout(ui.ParagraphConstraints(width: width * 0.92));
+        ..layout(ui.ParagraphConstraints(width: textMaxWidth));
       canvas.drawParagraph(headerParagraph, Offset(textLeft, currentY));
-      currentY += headerParagraph.height + (baseFontSize * 0.22);
+      currentY += headerParagraph.height + (baseFontSize * 0.18);
 
-      // Baris 2: Koordinat GPS & Waktu WIB
-      final metaBuilder =
-          ui.ParagraphBuilder(
-              ui.ParagraphStyle(
-                textAlign: TextAlign.left,
-                fontSize: baseFontSize,
-                fontWeight: FontWeight.w600,
-                maxLines: 1,
-              ),
-            )
-            ..pushStyle(ui.TextStyle(color: const Color(0xFF86EFAC)))
-            ..addText('📍 $coordStr')
-            ..pushStyle(ui.TextStyle(color: Colors.white70))
-            ..addText('   |   ')
-            ..pushStyle(ui.TextStyle(color: const Color(0xFFFDE047)))
-            ..addText('🕒 $dateWibStr');
-      final metaParagraph = metaBuilder.build()
-        ..layout(ui.ParagraphConstraints(width: width * 0.92));
-      canvas.drawParagraph(metaParagraph, Offset(textLeft, currentY));
-      currentY += metaParagraph.height + (baseFontSize * 0.22);
-
-      // Baris 3: Alamat Jalan / Titik Wilayah
+      // Baris 2: Alamat Jalan / Titik Wilayah
       final locBuilder =
           ui.ParagraphBuilder(
               ui.ParagraphStyle(
                 textAlign: TextAlign.left,
-                fontSize: baseFontSize * 0.92,
+                fontSize: baseFontSize * 0.88,
                 fontWeight: FontWeight.normal,
-                maxLines: 1,
+                maxLines: 2,
                 ellipsis: '...',
               ),
             )
             ..pushStyle(ui.TextStyle(color: Colors.white))
             ..addText('🏢 $locText');
       final locParagraph = locBuilder.build()
-        ..layout(ui.ParagraphConstraints(width: width * 0.92));
+        ..layout(ui.ParagraphConstraints(width: textMaxWidth));
       canvas.drawParagraph(locParagraph, Offset(textLeft, currentY));
+      currentY += locParagraph.height + (baseFontSize * 0.18);
+
+      // Baris 3: Koordinat GPS
+      final coordBuilder =
+          ui.ParagraphBuilder(
+              ui.ParagraphStyle(
+                textAlign: TextAlign.left,
+                fontSize: baseFontSize * 0.86,
+                fontWeight: FontWeight.w600,
+                maxLines: 1,
+                ellipsis: '...',
+              ),
+            )
+            ..pushStyle(ui.TextStyle(color: const Color(0xFF86EFAC)))
+            ..addText('📍 $coordStr');
+      final coordParagraph = coordBuilder.build()
+        ..layout(ui.ParagraphConstraints(width: textMaxWidth));
+      canvas.drawParagraph(coordParagraph, Offset(textLeft, currentY));
+      currentY += coordParagraph.height + (baseFontSize * 0.14);
+
+      // Baris 4: Waktu WIB & Keterangan Resmi
+      final timeBuilder =
+          ui.ParagraphBuilder(
+              ui.ParagraphStyle(
+                textAlign: TextAlign.left,
+                fontSize: baseFontSize * 0.80,
+                fontWeight: FontWeight.w500,
+                maxLines: 1,
+                ellipsis: '...',
+              ),
+            )
+            ..pushStyle(ui.TextStyle(color: const Color(0xFFFDE047)))
+            ..addText('🕒 $dateWibStr');
+      final timeParagraph = timeBuilder.build()
+        ..layout(ui.ParagraphConstraints(width: textMaxWidth));
+      canvas.drawParagraph(timeParagraph, Offset(textLeft, currentY));
 
       // 4. Render canvas dan kompresi otomatis ke format JPEG berkualitas tinggi namun ringan
       final picture = recorder.endRecording();
-      final finalImage = await picture.toImage(image.width, image.height);
+      final finalImage = await picture.toImage(width.round(), height.round());
       final byteData = await finalImage.toByteData(
         format: ui.ImageByteFormat.png,
       );

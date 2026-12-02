@@ -87,6 +87,8 @@ class StepFoto extends StatelessWidget {
                     children: [
                       const Text(
                         'Watermark Otomatis Aktif — GPS & Waktu WIB',
+                        maxLines: 2,
+                        softWrap: true,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -98,6 +100,7 @@ class StepFoto extends StatelessWidget {
                         latitude != null && longitude != null
                             ? '📍 Terkunci: ${latitude!.toStringAsFixed(6)}, ${longitude!.toStringAsFixed(6)} (${coordinateLabel ?? "Kab. Jember"})'
                             : 'Koordinat GPS dan waktu WIB otomatis terstempel permanen pada setiap foto.',
+                        softWrap: true,
                         style: const TextStyle(
                           fontSize: 11,
                           color: Color(0xFF15803D),

@@ -354,23 +354,62 @@ class _LaporanDetailPageState extends State<LaporanDetailPage> {
                 scrollDirection: Axis.horizontal,
                 itemCount: foto.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 10),
-                itemBuilder: (_, i) => ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    ApiConstants.resolveMediaUrl(foto[i]['url']?.toString()) ?? '',
-                    width: 160,
-                    height: 160,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      width: 160,
-                      color: AppColors.border,
-                      child: const Icon(
-                        Icons.broken_image_outlined,
-                        color: AppColors.textMuted,
+                itemBuilder: (_, i) {
+                  final url =
+                      ApiConstants.resolveMediaUrl(foto[i]['url']?.toString()) ??
+                      '';
+                  return GestureDetector(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => Dialog(
+                          backgroundColor: Colors.black,
+                          insetPadding: const EdgeInsets.all(12),
+                          child: Stack(
+                            children: [
+                              InteractiveViewer(
+                                child: Center(
+                                  child: Image.network(
+                                    url,
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: IconButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  icon: const Icon(
+                                    Icons.close,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.network(
+                        url,
+                        width: 160,
+                        height: 160,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 160,
+                          color: AppColors.border,
+                          child: const Icon(
+                            Icons.broken_image_outlined,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ),
             const SizedBox(height: 20),

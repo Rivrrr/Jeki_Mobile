@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:camera/camera.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
@@ -28,6 +30,7 @@ class GPSCameraScreen extends StatefulWidget {
 }
 
 class _GPSCameraScreenState extends State<GPSCameraScreen> {
+  final GlobalKey _mapKey = GlobalKey();
   CameraController? _controller;
   Position? _currentPosition;
   String _displayAddress = 'Mencari lokasi...';
@@ -176,13 +179,26 @@ class _GPSCameraScreenState extends State<GPSCameraScreen> {
       final label = widget.initialLocationLabel ?? 'Kabupaten Jember';
       final alamat = _displayAddress;
 
+      ui.Image? mapImage;
+      try {
+        final boundary =
+            _mapKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+        if (boundary != null) {
+          mapImage = await boundary.toImage(pixelRatio: 2.0);
+        }
+      } catch (e) {
+        debugPrint('Capture mini-map error: $e');
+      }
+
       final watermarkedBytes = await FotoHelper.embedWatermark(
         imageBytes: bytes,
         latitude: lat,
         longitude: lng,
         locationLabel: label,
         alamatJalan: alamat,
+        mapImage: mapImage,
       );
+      mapImage?.dispose();
 
       if (mounted) {
         Navigator.pop(context, PhotoItem(
@@ -308,12 +324,14 @@ class _GPSCameraScreenState extends State<GPSCameraScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Map Snippet
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      width: mapSize,
-                      height: mapSize,
-                      child: FlutterMap(
+                  RepaintBoundary(
+                    key: _mapKey,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        width: mapSize,
+                        height: mapSize,
+                        child: FlutterMap(
                         options: MapOptions(
                           initialCenter: LatLng(
                             latVal ?? -8.1724,
@@ -341,6 +359,7 @@ class _GPSCameraScreenState extends State<GPSCameraScreen> {
                       ),
                     ),
                   ),
+                ),
                   const SizedBox(width: 10),
                   // Information Text (Flexible & Overflow-proof)
                   Expanded(

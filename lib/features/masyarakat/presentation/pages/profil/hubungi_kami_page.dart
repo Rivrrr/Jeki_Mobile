@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:infrast/core/constants/app_colors.dart';
-import 'package:infrast/features/masyarakat/presentation/widgets/info_highlight_card.dart';
 
 /// Halaman bantuan kontak resmi untuk masyarakat Kabupaten Jember.
 ///

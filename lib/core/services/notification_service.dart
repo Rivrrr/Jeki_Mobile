@@ -1,5 +1,6 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:infrast/core/constants/api_constants.dart';
@@ -15,7 +16,8 @@ class NotificationService {
   NotificationService._();
 
   // Global Key untuk navigasi tanpa Context (dibutuhkan untuk notifikasi background)
-  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
 
   static final FirebaseMessaging _fcm = FirebaseMessaging.instance;
 
@@ -32,6 +34,7 @@ class NotificationService {
   /// `true` bila Firebase berhasil diinisialisasi di platform ini.
   static bool _ready = false;
   static bool get isReady => _ready;
+  static bool _listenersInitialized = false;
 
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     androidChannelId,
@@ -139,8 +142,10 @@ class NotificationService {
           }
         },
       );
-      final androidImpl = _local.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+      final androidImpl = _local
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       if (androidImpl != null) {
         for (final ch in _preferenceChannels) {
           await androidImpl.createNotificationChannel(ch);
@@ -157,12 +162,12 @@ class NotificationService {
     bool sound = true,
     bool vibration = true,
   }) async {
-    final title = message.notification?.title ??
+    final title =
+        message.notification?.title ??
         message.data['title']?.toString() ??
         'Notifikasi JEKI';
-    final body = message.notification?.body ??
-        message.data['body']?.toString() ??
-        '';
+    final body =
+        message.notification?.body ?? message.data['body']?.toString() ?? '';
     final laporanId = message.data['laporan_id']?.toString();
     final channelId = _channelIdFor(sound: sound, vibration: vibration);
 
@@ -197,9 +202,10 @@ class NotificationService {
       GlobalKey<ScaffoldMessengerState>();
 
   static void _setupListeners() {
-    // Foreground Messages — push tidak dirender OS saat app aktif, jadi
-    // banner heads-up ditampilkan lewat notification channel sesuai preferensi
-    // pengguna (aktif/nonaktif, bunyi, getar, serta filter jenis notifikasi).
+    if (_listenersInitialized) return;
+    _listenersInitialized = true;
+
+    // Saat aplikasi aktif, tampilkan satu banner melalui notifikasi lokal.
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
       debugPrint('Foreground Message: ${message.notification?.title}');
 
@@ -216,10 +222,9 @@ class NotificationService {
       final allowPengumuman =
           prefs[NotificationSettingsService.keyPengumuman] ?? true;
 
-      final type =
-          (message.data['type'] ?? message.data['kategori'] ?? '')
-              .toString()
-              .toLowerCase();
+      final type = (message.data['type'] ?? message.data['kategori'] ?? '')
+          .toString()
+          .toLowerCase();
       final isSecurity = type == 'security' || type == 'keamanan';
 
       // Notifikasi keamanan tetap tampil walau notifikasi dimatikan.
@@ -238,47 +243,6 @@ class NotificationService {
         sound: sound,
         vibration: vibration,
       );
-
-        // Snackbar tetap dipakai sebagai umpan balik in-app (mis. saat izin
-        // notifikasi belum diberikan sehingga banner tidak muncul).
-        final messenger = messengerKey.currentState;
-        if (messenger == null) return;
-
-        messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            duration: const Duration(seconds: 5),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: const Color(0xFF1F2937),
-            content: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (title != null)
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                if (body != null)
-                  Text(
-                    body,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-              ],
-            ),
-            action: SnackBarAction(
-              label: 'Lihat',
-              textColor: Colors.white,
-              onPressed: () => _handleNavigation(message),
-            ),
-          ),
-        );
     });
 
     // 2. Background/Terminated Messages (User klik notifikasi)
@@ -304,7 +268,7 @@ class NotificationService {
       if (laporanId != null) {
         debugPrint('Navigating to Laporan Detail: $laporanId');
         navigatorKey.currentState?.pushNamed(
-          AppRoutes.laporanDetail, 
+          AppRoutes.laporanDetail,
           arguments: laporanId,
         );
       }
@@ -343,7 +307,8 @@ class NotificationService {
         badge: true,
         sound: true,
       );
-      final granted = settings.authorizationStatus == AuthorizationStatus.authorized ||
+      final granted =
+          settings.authorizationStatus == AuthorizationStatus.authorized ||
           settings.authorizationStatus == AuthorizationStatus.provisional;
       if (granted) _setupListeners();
       return granted;
@@ -395,7 +360,9 @@ class NotificationService {
         if (token != null && token.isNotEmpty) {
           final platform = kIsWeb
               ? 'web'
-              : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
+              : (defaultTargetPlatform == TargetPlatform.iOS
+                    ? 'ios'
+                    : 'android');
           await ApiClient.post(
             ApiConstants.updateFcmToken,
             body: {'fcm_token': token, 'platform': platform},

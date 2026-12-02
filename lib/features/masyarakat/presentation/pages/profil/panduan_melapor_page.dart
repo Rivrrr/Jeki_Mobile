@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:infrast/core/constants/app_colors.dart';
-import 'package:infrast/features/masyarakat/presentation/widgets/info_highlight_card.dart';
 
 /// Halaman panduan langkah demi langkah untuk membuat laporan kerusakan
 /// infrastruktur melalui aplikasi JEKI.

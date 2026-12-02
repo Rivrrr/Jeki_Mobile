@@ -174,7 +174,7 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
         return;
       }
 
-      // Buka kamera asli perangkat secara langsung (Wajib kamera langsung, tanpa galeri)
+      // Gunakan satu-satunya jalur kamera laporan: kamera GPS dengan watermark.
       final photoItem = await FotoHelper.ambilFotoKamera(
         context: context,
         latitude: _latitude!,
@@ -318,10 +318,9 @@ class _CreateLaporanScreenState extends State<CreateLaporanScreen> {
         setState(() => _isSubmitting = false);
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
-            builder: (_) =>
-                const LaporanBerhasilScreen(
-                  nomorLaporan: 'Tersimpan lokal — belum diterima server',
-                ),
+            builder: (_) => const LaporanBerhasilScreen(
+              nomorLaporan: 'Tersimpan lokal — belum diterima server',
+            ),
           ),
         );
       } else {

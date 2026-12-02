@@ -1,8 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:infrast/core/constants/api_constants.dart';
@@ -59,8 +56,6 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
   bool _loading = true;
   String? _error;
   bool _actionLoading = false;
-  PhotoItem? _fotoPenugasan;
-  bool _mengambilFotoPenugasan = false;
 
   static int _parseInt(dynamic val, [int fallback = 0]) {
     if (val == null) return fallback;
@@ -105,38 +100,21 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
     final kecamatan = _laporan?['kecamatan'];
     final kecamatanNama = kecamatan is Map
         ? kecamatan['nama']?.toString()
-        : null;
+        : kecamatan?.toString();
     final rawPhoto = await FotoHelper.ambilFotoKamera(
       context: ctx,
       latitude: _parseDouble(_laporan?['latitude']),
       longitude: _parseDouble(_laporan?['longitude']),
-      locationLabel: kecamatanNama == null
+      locationLabel: (kecamatanNama == null || kecamatanNama.trim().isEmpty)
           ? 'Kabupaten Jember'
           : 'Kec. $kecamatanNama, Kab. Jember',
       alamatJalan:
+          _laporan?['lokasi']?.toString() ??
           _laporan?['lokasi_alamat']?.toString() ??
           _laporan?['alamat']?.toString(),
       kecamatanNama: kecamatanNama,
     );
     return FotoHelper.processCameraResult(rawPhoto);
-  }
-
-  Future<void> _ambilFotoPenugasan() async {
-    if (_mengambilFotoPenugasan) return;
-    setState(() => _mengambilFotoPenugasan = true);
-    try {
-      final foto = await _ambilFotoKameraLengkap(context);
-      if (mounted && foto != null) setState(() => _fotoPenugasan = foto);
-    } catch (_) {
-      if (mounted) {
-        _showSnack(
-          'Foto belum dapat diambil. Periksa izin kamera dan lokasi.',
-          isError: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _mengambilFotoPenugasan = false);
-    }
   }
 
   Widget _buildLokasiKerusakan() {
@@ -323,165 +301,317 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
     final formKey = GlobalKey<FormState>();
     final catatanCtrl = TextEditingController();
     final waktuCtrl = TextEditingController();
+    final List<PhotoItem> fotoTinjauan = [];
+    var mengambilFotoTinjauan = false;
 
-    final result = await showModalBottomSheet<bool>(
+    final result = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: const Row(
-            children: [
-              Icon(
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+        contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
                 Icons.assignment_turned_in_outlined,
                 color: AppColors.primary,
+                size: 22,
               ),
-              SizedBox(width: 8),
-              Text(
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
                 'Kirim Hasil Tinjauan',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
               ),
-            ],
-          ),
-          content: SizedBox(
-            width: (AppSizes.responsiveWidth(
-              context,
-              480,
-            )).clamp(0.0, MediaQuery.sizeOf(context).width - 32),
-            child: SingleChildScrollView(
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Estimasi Waktu Pengerjaan:',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      controller: waktuCtrl,
-                      decoration: InputDecoration(
-                        hintText: 'Misal: 3 Hari Kerja',
-                        filled: true,
-                        fillColor: AppColors.background,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        contentPadding: const EdgeInsets.all(12),
-                      ),
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return 'Estimasi waktu wajib diisi (misal: 3 Hari Kerja)';
-                        }
-                        if (val.trim().length < 2) {
-                          return 'Tuliskan estimasi waktu pengerjaan yang jelas';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-
-                    const Text(
-                      'Catatan Hasil Peninjauan Lapangan:',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      controller: catatanCtrl,
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        hintText: 'Rekomendasi teknis kondisi kerusakan & tindak lanjut...',
-                        hintStyle: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textMuted,
-                        ),
-                        filled: true,
-                        fillColor: AppColors.background,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: Color(0xFFD1D5DB),
-                            width: 1,
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: Color(0xFFD1D5DB),
-                            width: 1,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: AppColors.primary,
-                            width: 1,
-                          ),
-                        ),
-                        contentPadding: const EdgeInsets.all(12),
-                      ),
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return 'Catatan hasil tinjauan wajib diisi';
-                        }
-                        if (val.trim().length < 5) {
-                          return 'Tuliskan catatan hasil peninjauan minimal 5 karakter';
-                        }
-                        return null;
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.textSecondary,
-              ),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (!formKey.currentState!.validate()) {
-                  return;
-                }
-                Navigator.pop(ctx, true);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: const Text('Kirim ke Admin'),
             ),
           ],
         ),
+        content: SizedBox(
+          width: (AppSizes.responsiveWidth(
+            context,
+            440,
+          )).clamp(0.0, MediaQuery.sizeOf(context).width - 32),
+          child: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Lengkapi estimasi durasi, foto kondisi lapangan, dan catatan teknis hasil survei.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF64748B),
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Estimasi Waktu Pengerjaan *',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: Color(0xFF1E293B),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: waktuCtrl,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      hintText: 'Jumlah hari kerja',
+                      suffixText: 'hari',
+                      filled: true,
+                      fillColor: AppColors.background,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppColors.primary,
+                          width: 1.5,
+                        ),
+                      ),
+                      contentPadding: const EdgeInsets.all(12),
+                    ),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) {
+                        return 'Estimasi waktu wajib diisi';
+                      }
+                      final days = int.tryParse(val.trim());
+                      if (days == null || days < 1 || days > 3650) {
+                        return 'Masukkan jumlah hari antara 1 sampai 3650';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 14),
+
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: 6,
+                    children: [
+                      const Text(
+                        'Foto Kondisi Lapangan (Min. 3 Foto) *',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: Color(0xFF1E293B),
+                        ),
+                      ),
+                      Text(
+                        '${fotoTinjauan.length}/3 foto',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  StatefulBuilder(
+                    builder: (context, setFotoState) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (fotoTinjauan.isNotEmpty) ...[
+                          SizedBox(
+                            height: 100,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: fotoTinjauan.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(width: 8),
+                              itemBuilder: (context, index) => Stack(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Image.memory(
+                                      fotoTinjauan[index].bytes,
+                                      width: 100,
+                                      height: 100,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 4,
+                                    right: 4,
+                                    child: InkWell(
+                                      onTap: () => setFotoState(
+                                        () => fotoTinjauan.removeAt(index),
+                                      ),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(5),
+                                        decoration: const BoxDecoration(
+                                          color: Colors.black87,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.close,
+                                          color: Colors.white,
+                                          size: 14,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        if (fotoTinjauan.length < 3)
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: mengambilFotoTinjauan
+                                  ? null
+                                  : () async {
+                                      setFotoState(() {
+                                        mengambilFotoTinjauan = true;
+                                      });
+                                      final photo =
+                                          await _ambilFotoKameraLengkap(ctx);
+                                      if (!ctx.mounted) return;
+                                      setFotoState(() {
+                                        mengambilFotoTinjauan = false;
+                                        if (photo != null &&
+                                            fotoTinjauan.length < 3) {
+                                          fotoTinjauan.add(photo);
+                                        }
+                                      });
+                                    },
+                              icon: const Icon(Icons.my_location),
+                              label: Text(
+                                mengambilFotoTinjauan
+                                    ? 'Membuka kamera GPS…'
+                                    : 'Ambil Foto GPS (${fotoTinjauan.length}/3)',
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.primary,
+                                side: const BorderSide(
+                                  color: AppColors.primary,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  const Text(
+                    'Catatan Hasil Peninjauan Lapangan *',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: Color(0xFF1E293B),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: catatanCtrl,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      hintText: 'Rekomendasi teknis kondisi kerusakan & tindak lanjut...',
+                      hintStyle: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF94A3B8),
+                      ),
+                      filled: true,
+                      fillColor: AppColors.background,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppColors.primary,
+                          width: 1.5,
+                        ),
+                      ),
+                      contentPadding: const EdgeInsets.all(12),
+                    ),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) {
+                        return 'Catatan hasil tinjauan wajib diisi';
+                      }
+                      if (val.trim().length < 5) {
+                        return 'Tuliskan catatan hasil peninjauan minimal 5 karakter';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textSecondary,
+            ),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (fotoTinjauan.length < 3) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Minimal 3 foto kondisi lapangan wajib diambil (${fotoTinjauan.length}/3).',
+                    ),
+                  ),
+                );
+                return;
+              }
+              if (!formKey.currentState!.validate()) {
+                return;
+              }
+              Navigator.pop(ctx, true);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text('Kirim ke Admin'),
+          ),
+        ],
       ),
     );
 
@@ -498,7 +628,7 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
         tugasId: widget.tugasId,
         catatan: catatanCtrl.text.trim(),
         estimasiWaktu: waktuCtrl.text.trim(),
-        fotoTinjauan: _fotoPenugasan == null ? [] : [_fotoPenugasan!],
+        fotoTinjauan: fotoTinjauan,
       );
       if (!mounted) return;
       setState(() => _actionLoading = false);
@@ -506,8 +636,11 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
       if (res['success'] == true) await _load();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _actionLoading = false);
       _showSnack('Terjadi kendala pengiriman: ${e.toString()}', isError: true);
+    } finally {
+      catatanCtrl.dispose();
+      waktuCtrl.dispose();
+      if (mounted) setState(() => _actionLoading = false);
     }
   }
 
@@ -526,206 +659,277 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
       persentase = (_parseInt(_laporan?['persentase']) + 20).clamp(0, 100);
     }
 
+    final formKey = GlobalKey<FormState>();
     final catatanCtrl = TextEditingController();
-    File? selectedFoto;
+    final List<PhotoItem> selectedFotos = [];
+    bool isCapturing = false;
 
     final result = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (_, setS) => AlertDialog(
+          backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(24),
           ),
-          title: const Row(
+          titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+          contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+          title: Row(
             children: [
-              Icon(Icons.trending_up_rounded, color: AppColors.primary),
-              SizedBox(width: 8),
-              Text(
-                'Laporan Harian Kerja',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.trending_up_rounded,
+                  color: AppColors.primary,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Laporan Harian Kerja',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                ),
               ),
             ],
           ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.schedule_rounded,
-                        size: 18,
-                        color: AppColors.primary,
+          content: SizedBox(
+            width: (AppSizes.responsiveWidth(
+              context,
+              440,
+            )).clamp(0.0, MediaQuery.sizeOf(context).width - 32),
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Keterangan Pengerjaan Hari Ini *',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: Color(0xFF1E293B),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          totalHari > 0
-                              ? 'Estimasi: ${_tugas?['estimasi_waktu'] ?? '$totalHari hari'} • Hari ke-$hariKe ($persentase%)'
-                              : 'Progress akan diperbarui menjadi $persentase%',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: catatanCtrl,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        hintText: 'Misal: Pemadatan lapisan dasar dan penuangan aspal hotmix...',
+                        hintStyle: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF94A3B8),
+                        ),
+                        filled: true,
+                        fillColor: AppColors.background,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(
                             color: AppColors.primary,
+                            width: 1.5,
                           ),
                         ),
+                        contentPadding: const EdgeInsets.all(12),
                       ),
-                    ],
-                  ),
-                ),
-
-                const Text(
-                  'Apa yang dikerjakan hari ini?',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: catatanCtrl,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    hintText: 'Misal: Pemadatan lapisan dasar dan penuangan aspal hotmix...',
-                    filled: true,
-                    fillColor: AppColors.background,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    contentPadding: const EdgeInsets.all(12),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                _fotoPenugasan == null
-                    ? SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: OutlinedButton.icon(
-                          onPressed: _mengambilFotoPenugasan
-                              ? null
-                              : _ambilFotoPenugasan,
-                          icon: const Icon(Icons.camera_alt_outlined),
-                          label: Text(
-                            _mengambilFotoPenugasan
-                                ? 'Membuka kamera...'
-                                : 'Ambil Foto GPS',
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                            side: const BorderSide(color: AppColors.primary),
-                          ),
-                        ),
-                      )
-                    : Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.memory(
-                              _fotoPenugasan!.bytes,
-                              height: 180,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          Positioned(
-                            top: 6,
-                            right: 6,
-                            child: IconButton.filled(
-                              tooltip: 'Hapus / ambil ulang foto',
-                              onPressed: () =>
-                                  setState(() => _fotoPenugasan = null),
-                              icon: const Icon(Icons.refresh),
-                            ),
-                          ),
-                        ],
-                      ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Foto Pengerjaan Hari Ini:',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-                const SizedBox(height: 8),
-                if (selectedFoto != null)
-                  Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.file(
-                          selectedFoto!,
-                          height: 140,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: GestureDetector(
-                          onTap: () => setS(() => selectedFoto = null),
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Colors.red,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.close,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final picker = ImagePicker();
-                        final img = await picker.pickImage(
-                          source: ImageSource.camera,
-                          imageQuality: 70,
-                        );
-                        if (img != null) {
-                          setS(() => selectedFoto = File(img.path));
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Keterangan pengerjaan wajib diisi';
                         }
+                        if (val.trim().length < 5) {
+                          return 'Tuliskan keterangan minimal 5 karakter';
+                        }
+                        return null;
                       },
-                      icon: const Icon(Icons.camera_alt, size: 18),
-                      label: const Text(
-                        'Kamera',
-                        style: TextStyle(fontSize: 12),
+                    ),
+                    const SizedBox(height: 16),
+
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 6,
+                      children: [
+                        const Text(
+                          'Foto Pengerjaan (Min. 3 Foto) *',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            color: Color(0xFF1E293B),
+                          ),
+                          softWrap: true,
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selectedFotos.length >= 3
+                                ? const Color(0xFFDCFCE7)
+                                : AppColors.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${selectedFotos.length}/3 foto',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: selectedFotos.length >= 3
+                                  ? const Color(0xFF15803D)
+                                  : AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    if (selectedFotos.isNotEmpty) ...[
+                      SizedBox(
+                        height: 110,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: selectedFotos.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (_, idx) => Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.memory(
+                                  selectedFotos[idx].bytes,
+                                  width: 110,
+                                  height: 110,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                top: 4,
+                                right: 4,
+                                child: GestureDetector(
+                                  onTap: () =>
+                                      setS(() => selectedFotos.removeAt(idx)),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.red,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.close,
+                                      color: Colors.white,
+                                      size: 14,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: isCapturing
+                            ? null
+                            : () async {
+                                setS(() => isCapturing = true);
+                                final foto = await _ambilFotoKameraLengkap(ctx);
+                                if (!ctx.mounted) return;
+                                setS(() {
+                                  isCapturing = false;
+                                  if (foto != null) {
+                                    selectedFotos.add(foto);
+                                  }
+                                });
+                              },
+                        icon: isCapturing
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary,
+                                ),
+                              )
+                            : const Icon(Icons.camera_alt_outlined, size: 18),
+                        label: Text(
+                          isCapturing
+                              ? 'Membuka kamera GPS...'
+                              : 'Ambil Foto (${selectedFotos.length}/3)',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(color: AppColors.primary),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.textSecondary,
+              ),
               child: const Text('Batal'),
             ),
             ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                if (selectedFotos.length < 3) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Minimal 3 foto bukti pengerjaan wajib diambil (saat ini ${selectedFotos.length}/3).',
+                      ),
+                    ),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
+                ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text('Simpan Progress'),
+              child: const Text('Kirim Laporan'),
             ),
           ],
         ),
@@ -743,7 +947,8 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
       widget.tugasId,
       persentase,
       catatanCtrl.text.trim(),
-      foto: selectedFoto,
+      fotoBytesList: selectedFotos.map((f) => f.bytes).toList(),
+      fotoNames: selectedFotos.map((f) => f.name).toList(),
     );
     if (!mounted) return;
     setState(() => _actionLoading = false);
@@ -756,9 +961,6 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
     final catatanCtrl = TextEditingController();
     PhotoItem? fotoBukti;
     bool isCapturing = false;
-
-    final kecamatanNama =
-        (_tugas?['laporan']?['kecamatan']?['nama'] as String?) ?? 'Jember';
 
     final result = await showDialog<bool>(
       context: context,
@@ -882,10 +1084,10 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
                               ? null
                               : () async {
                                   setDialogState(() => isCapturing = true);
-                                  final foto = await FotoHelper.ambilFotoKamera(
-                                    context: context,
-                                    kecamatanNama: kecamatanNama,
+                                  final foto = await _ambilFotoKameraLengkap(
+                                    ctx,
                                   );
+                                  if (!ctx.mounted) return;
                                   setDialogState(() {
                                     fotoBukti = foto;
                                     isCapturing = false;
@@ -968,20 +1170,24 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
                                     top: 8,
                                     right: 8,
                                     child: InkWell(
-                                      onTap: () async {
-                                        setDialogState(
-                                          () => isCapturing = true,
-                                        );
-                                        final foto =
-                                            await FotoHelper.ambilFotoKamera(
-                                              context: context,
-                                              kecamatanNama: kecamatanNama,
-                                            );
-                                        setDialogState(() {
-                                          fotoBukti = foto;
-                                          isCapturing = false;
-                                        });
-                                      },
+                                      onTap: isCapturing
+                                          ? null
+                                          : () async {
+                                              setDialogState(
+                                                () => isCapturing = true,
+                                              );
+                                              final foto =
+                                                  await _ambilFotoKameraLengkap(
+                                                    ctx,
+                                                  );
+                                              if (!ctx.mounted) return;
+                                              setDialogState(() {
+                                                if (foto != null) {
+                                                  fotoBukti = foto;
+                                                }
+                                                isCapturing = false;
+                                              });
+                                            },
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 10,
@@ -1474,7 +1680,8 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
                 itemBuilder: (ctx, i) => ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.network(
-                    ApiConstants.resolveMediaUrl(foto[i]['url']?.toString()) ?? '',
+                    ApiConstants.resolveMediaUrl(foto[i]['url']?.toString()) ??
+                        '',
                     width: 160,
                     height: 160,
                     fit: BoxFit.cover,
@@ -1556,7 +1763,7 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
                   border: Border.all(color: const Color(0xFFFDE68A)),
                 ),
                 child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
                       Icons.check_circle_outline,
@@ -1564,12 +1771,15 @@ class _TugasDetailScreenState extends State<TugasDetailScreen> {
                       size: 20,
                     ),
                     SizedBox(width: 8),
-                    Text(
-                      'Hasil Tinjauan Terkirim — Menunggu Penugasan Admin',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF92400E),
-                        fontSize: 12,
+                    Expanded(
+                      child: Text(
+                        'Hasil Tinjauan Terkirim — Menunggu Penugasan Admin',
+                        softWrap: true,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF92400E),
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],
